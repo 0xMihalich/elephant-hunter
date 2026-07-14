@@ -8,8 +8,16 @@
 
 ## Установка
 
+Из локальной директории
+
 ```bash
-pip install pgarrow
+pip install .
+```
+
+Из репозитория
+
+```bash
+pip install git+https://adm-dwh-git.dns-shop.ru/de_dune/pgarrow.git
 ```
 
 ## Использование
