@@ -1,0 +1,11 @@
+include CHANGELOG.md
+include README.md
+include LICENSE
+
+recursive-include src/pgarrow *.pyi
+recursive-include src/pgarrow *.pyd
+
+recursive-exclude src/pgarrow *.c
+recursive-exclude src/pgarrow *.cpp
+recursive-exclude src/pgarrow *.pxd
+recursive-exclude src/pgarrow *.pyx

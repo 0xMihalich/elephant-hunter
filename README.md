@@ -1,93 +1,148 @@
-# Pyarrow
+# pgarrow - PostgreSQL COPY TO BINARY to Apache Arrow IPC
 
+## Описание
 
+`pgarrow` - это высокопроизводительный конвертер из бинарного формата PostgreSQL (`COPY TO BINARY`) в Apache Arrow IPC Stream.
 
-## Getting started
+Реализован на Cython с ручным управлением памятью и работой без GIL, что обеспечивает скорость, близкую к нативным C/C++ решениям.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Установка
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://adm-dwh-git.dns-shop.ru/de_dune/pyarrow.git
-git branch -M main
-git push -uf origin main
+```bash
+pip install pgarrow
 ```
 
-## Integrate with your tools
+## Использование
 
-- [ ] [Set up project integrations](https://adm-dwh-git.dns-shop.ru/de_dune/pyarrow/-/settings/integrations)
+```python
+from pgarrow import PGArrow, PGColumn, Oid
 
-## Collaborate with your team
+columns = [
+    PGColumn("id", Oid.INT4),
+    PGColumn("name", Oid.TEXT),
+    PGColumn("salary", Oid.NUMERIC, precision=10, scale=2),
+    PGColumn("created_at", Oid.TIMESTAMP),
+]
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+pgcopy = "dumps/data.pgcopy"
 
-## Test and Deploy
+pgarrow = PGArrow(columns, pgcopy, rows_per_batch=8192)
 
-Use the built-in continuous integration in GitLab.
+# Генерация Apache Arrow Stream (байты)
+for batch in pgarrow.stream():
+    # batch - это bytearray или memoryview
+    # можно сразу писать в файл или отправлять по сети
+    pass
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+# Запись в файл
+pgarrow.write("data.arrow")
 
-***
+# Информация
+print("Columns:", pgarrow.num_columns)
+print("Total rows:", pgarrow.total_rows)
+print("Finished:", pgarrow.is_finished)
+```
 
-# Editing this README
+## Поддерживаемые типы
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+| PostgreSQL OID | Arrow Type |
+|----------------|------------|
+| `BOOL` | Bool |
+| `INT2`, `INT4`, `INT8` | Int16, Int32, Int64 |
+| `FLOAT4`, `FLOAT8` | Float32, Float64 |
+| `NUMERIC` | Decimal128(precision, scale) |
+| `MONEY` | Decimal64(18, 2) |
+| `TEXT`, `VARCHAR`, `BPCHAR`, `CHAR` | Utf8 |
+| `BYTEA` | Binary |
+| `DATE` | Date32[`day`] |
+| `TIME`, `TIMETZ` | Time32[`ms`] |
+| `TIMESTAMP` | Timestamp[`ms`] |
+| `TIMESTAMPTZ` | Timestamp[`ms`, tz=UTC] |
+| `INTERVAL` | Interval[`month_day_nano`] |
+| `UUID` | FixedSizeBinary[`16`] |
+| `JSON`, `JSONB` | Utf8 |
+| `XML` | Utf8 |
+| `INET`, `CIDR` | Utf8 |
+| `MACADDR`, `MACADDR8` | Utf8 |
+| `OID` | UInt32 |
+| `BIT` | UInt8 |
+| `VARBIT` | Utf8 |
+| `TSVECTOR`, `TSQUERY` | Utf8 |
+| `POINT`, `LINE`, `LSEG`, `BOX`, `PATH`, `POLYGON`, `CIRCLE` | Utf8 |
 
-## Suggestions for a good README
+## Массивы
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+! На данный момент поддерживается корректное создание Schema, создание RecordBatch в разработке. !
 
-## Name
-Choose a self-explaining name for your project.
+```python
+# Пример массива
+columns = [
+    PGColumn("tags", Oid._TEXT),          # массив строк
+    PGColumn("matrix", Oid._INT4, nested=2),  # двумерный массив int
+]
+```
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+`PGColumn` параметры:
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+| Параметр | Тип | Описание |
+|----------|-----|----------|
+| `name` | `str` | Имя колонки |
+| `oid` | `int` | OID типа из PostgreSQL |
+| `precision` | `int | None` | Для NUMERIC (по умолчанию 38) |
+| `scale` | `int | None` | Для NUMERIC (по умолчанию 0) |
+| `nested` | `int | None` | Количество уровней вложенности для массивов |
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+## Классы
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+### `PGColumn`
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+Описывает колонку в pgcopy дампе.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+```python
+PGColumn(
+    name: str,           # имя колонки
+    oid: int,            # OID типа из PostgreSQL
+    precision: int = 0,  # для NUMERIC
+    scale: int = 0,      # для NUMERIC
+    nested: int = 0,     # количество уровней вложенности (для массивов)
+)
+```
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+### `PGArrow`
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+Основной класс для конвертации.
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+```python
+PGArrow(
+    columns: list[PGColumn],
+    pgcopy: str | Path | BufferedReader,
+    rows_per_batch: int = 8192,  # количество строк в батче
+)
+```
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+#### Методы и свойства
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+| Метод/Свойство | Описание |
+|----------------|----------|
+| `stream()` | Генератор байтов Arrow Stream |
+| `write(path)` | Запись в файл или файловый объект |
+| `close()` | Закрывает pgcopy файл |
+| `num_columns` | Количество колонок |
+| `total_rows` | Общее количество строк |
+| `is_finished` | Флаг завершения чтения |
+| `rows_per_batch` | Количество строк в батче (можно изменить) |
 
-## License
-For open source projects, say how it is licensed.
+## Особенности
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- **Высокая производительность**: Cython + ручное управление памятью
+- **Работа без GIL**: на критических участках
+- **Потоковая обработка**: данные читаются батчами
+- **Поддержка NULL**: корректная обработка через validity bitmap
+- **Поддержка массивов**: вложенные списки любой глубины
+- **Совместимость**: полное соответствие Arrow IPC формату
+
+## Зависимости
+
+- Python 3.8+
+- Cython (для сборки)
+- libc (стандартная C библиотека)
