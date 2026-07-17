@@ -7,9 +7,10 @@ from pathlib import Path
 
 from pgarrow.core.arrow_map cimport item_size
 from pgarrow.core.pgcopy.io_numbers cimport read_int16, read_int32, write_int32
+from pgarrow.core.pgcopy.nested cimport NestedLevel, NestedColumn
 from pgarrow.core.pgcopy.oid_map cimport _cleanup_io_functions, _init_io_functions, convert_by_oid
 from pgarrow.core.pgcopy.reader cimport Reader
-from pgarrow.core.pgcopy.utils cimport VARIABLE_STEP_SIZE, ensure_buffer_capacity
+from pgarrow.core.pgcopy.utils cimport VARIABLE_STEP_SIZE, ensure_buffer_capacity, set_validity_bit
 
 
 cdef bytes HEADER = b"PGCOPY\n\xff\r\n\x00"
@@ -18,12 +19,13 @@ cdef bytes HEADER = b"PGCOPY\n\xff\r\n\x00"
 cdef class PGExtractor:
     """Extract values as unsigned char** from pgcopy format."""
 
-    def __init__(self, path: object, oids: list[int], rows_per_batch: int = 8192) -> None:
+    def __init__(self, path: object, oids: list[int], nesting: list[int], rows_per_batch: int = 8192) -> None:
         """Class initialization."""
 
         cdef object _path
         cdef bytes header
-        cdef int oid
+        cdef int idx
+        cdef NestedColumn* nested_columns = <NestedColumn*>malloc(self.columns * sizeof(NestedColumn))
 
         if isinstance(path, Path):
             _path = str(path).encode("utf-8")
@@ -52,12 +54,15 @@ cdef class PGExtractor:
         self.rows = 0
         self.batch_rows = 0
         self.oids = oids
+        self.nesting = nesting
         self.type_sizes = []
         self.sizes = []
         self.offsets = []
 
-        for oid in self.oids:
-            self.type_sizes.append(item_size(oid))
+        for idx in range(self.columns):
+            self.type_sizes.append(item_size(self.oids[idx]))
+            nested_columns[idx].idx = idx
+            nested_columns[idx].nested = <int>self.nesting[idx]
 
         self.validity_buffers = <unsigned char**>malloc(self.columns * sizeof(unsigned char*))
         self.data_buffers = <unsigned char**>malloc(self.columns * sizeof(unsigned char*))
@@ -66,12 +71,16 @@ cdef class PGExtractor:
         self.data_capacities = <size_t*>malloc(self.columns * sizeof(size_t))
         self.validity_sizes = <size_t*>malloc(self.columns * sizeof(size_t))
         self.offset_sizes = <size_t*>malloc(self.columns * sizeof(size_t))
-        self.null_counts = [0] * self.columns
+        self.null_counts = <size_t*>malloc(self.columns * sizeof(size_t))
+        memset(self.null_counts, 0, self.columns * sizeof(size_t))
+        self._nested_collector = NestedBufferCollector()
+        self._nested_collector.cinit(nested_columns, self.columns)
         self._init_buffers()
         _init_io_functions()
 
     def __dealloc__(self) -> None:
         self._clear_buffers()
+        free(self.null_counts)
         free(self.validity_buffers)
         free(self.data_buffers)
         free(self.offset_buffers)
@@ -81,8 +90,8 @@ cdef class PGExtractor:
         free(self.offset_sizes)
 
     cdef int16_t _extract_int16(self):
-        cdef unsigned char[2] buffer
-        cdef unsigned char* ptr = buffer
+        cdef unsigned char[2] _buffer
+        cdef unsigned char* ptr = _buffer
         cdef int16_t length
         self._reader.read_bytes(&ptr, 2)
 
@@ -95,8 +104,8 @@ cdef class PGExtractor:
         return length
 
     cdef int32_t _extract_int32(self):
-        cdef unsigned char[4] buffer
-        cdef unsigned char* ptr = buffer
+        cdef unsigned char[4] _buffer
+        cdef unsigned char* ptr = _buffer
         self._reader.read_bytes(&ptr, 4)
 
         with nogil:
@@ -131,9 +140,9 @@ cdef class PGExtractor:
             fixed_size = item_size(self.oids[col_idx])
 
             if fixed_size == 0:
-                self.data_buffers[col_idx] = <unsigned char*>malloc(VARIABLE_STEP_SIZE * 200)
+                self.data_buffers[col_idx] = <unsigned char*>malloc(VARIABLE_STEP_SIZE * 100)
                 self.data_sizes[col_idx] = 0
-                self.data_capacities[col_idx] = VARIABLE_STEP_SIZE * 200
+                self.data_capacities[col_idx] = VARIABLE_STEP_SIZE * 100
                 self.offset_buffers[col_idx] = <unsigned char*>malloc(offset_buffer_size)
                 self.offset_sizes[col_idx] = offset_buffer_size
                 ptr = self.offset_buffers[col_idx]
@@ -150,14 +159,12 @@ cdef class PGExtractor:
         """Read length and configure nulls bitmap."""
 
         cdef int32_t length = self._extract_int32()
-
-        if length == -1:
-            self.validity_buffers[col_idx][row_idx // 8] &= ~(1 << (row_idx % 8))
-            self.null_counts[col_idx] += 1
-            return 0
-
-        self.validity_buffers[col_idx][row_idx // 8] |= (1 << (row_idx % 8))
-        return length
+        return set_validity_bit(
+            self.validity_buffers[col_idx],
+            &self.null_counts[col_idx],
+            length,
+            row_idx,
+        )
 
     cdef void reset_buffers(self):
         """Reset buffers for next batch without reallocation."""
@@ -165,9 +172,10 @@ cdef class PGExtractor:
         cdef:
             int col_idx
             size_t fixed_size
-            unsigned char* ptr
 
         self.batch_rows = 0
+        self._nested_collector.clear_levels()
+        memset(self.null_counts, 0, self.columns * sizeof(size_t))
 
         for col_idx in range(self.columns):
             memset(self.validity_buffers[col_idx], 0, self.validity_sizes[col_idx])
@@ -176,8 +184,6 @@ cdef class PGExtractor:
 
             if fixed_size == 0:
                 self.data_sizes[col_idx] = 0
-                ptr = self.offset_buffers[col_idx]
-                write_int32(&ptr, 0)
                 self.offset_sizes[col_idx] = ((self.rows_per_batch + 1) * 4 + 7) & ~7
 
     cpdef void compile_batch_buffers(self):
@@ -260,7 +266,7 @@ cdef class PGExtractor:
         self.rows_per_batch = rows_per_batch
         self._clear_buffers()
         self._init_buffers()
-        self.null_counts = [0] * self.columns
+        memset(self.null_counts, 0, self.columns * sizeof(size_t))
 
     cpdef void close(self):
         _cleanup_io_functions()
@@ -274,31 +280,65 @@ cdef class PGExtractor:
 
     cdef void _calc_metadata(self):
         cdef:
-            int col_idx
+            int col_idx, num_levels, level_idx
             size_t validity_size
             size_t offset_size
             size_t data_size
+            NestedLevel* lvl
 
         self.batch_body_length = 0
         self.sizes.clear()
         self.offsets.clear()
 
         for col_idx in range(self.columns):
+            # 1. Validity внешнего уровня
             if self.null_counts[col_idx] > 0:
-                self.offsets.append(self.batch_body_length)
                 validity_size = (self.batch_rows + 7) // 8
+                self.offsets.append(self.batch_body_length)
                 self.sizes.append(validity_size)
                 self.batch_body_length += self._align_to_8(validity_size)
             else:
                 self.offsets.append(0)
                 self.sizes.append(0)
 
+            # 2. Вложенные уровни (от верхнего к нижнему)
+            if self._nested_collector.has_levels(col_idx):
+                num_levels = self._nested_collector.col_level_count[col_idx]
+                for level_idx in range(num_levels - 1, -1, -1):
+                    lvl = self._nested_collector.get_level(col_idx, level_idx)
+                    
+                    # Validity только для уровня 0
+                    if level_idx == 0:
+                        validity_size = self._nested_collector.validity_sizes[col_idx]
+                        if validity_size > 0:
+                            self.offsets.append(self.batch_body_length)
+                            self.sizes.append(validity_size)
+                            self.batch_body_length += self._align_to_8(validity_size)
+                        else:
+                            self.offsets.append(0)
+                            self.sizes.append(0)
+                    elif level_idx != self._nested_collector.get_nesting(col_idx):
+                        self.offsets.append(0)
+                        self.sizes.append(0)
+                    
+                    # Offsets для этого уровня (всегда > 0)
+                    self.offsets.append(self.batch_body_length)
+                    self.sizes.append(lvl.offsets_size)
+                    self.batch_body_length += self._align_to_8(lvl.offsets_size)
+            else:
+                # Нет вложенности — только offsets для переменных типов
+                if self.type_sizes[col_idx] == 0:
+                    offset_size = (self.batch_rows + 1) * 4
+                    self.offsets.append(self.batch_body_length)
+                    self.sizes.append(offset_size)
+                    self.batch_body_length += self._align_to_8(offset_size)
+
+            # 3. Data
             if self.type_sizes[col_idx] == 0:
-                offset_size = (self.batch_rows + 1) * 4
-                self.offsets.append(self.batch_body_length)
-                self.sizes.append(offset_size)
-                self.batch_body_length += self._align_to_8(offset_size)
-                data_size = self.data_sizes[col_idx]
+                if self._nested_collector.has_levels(col_idx):
+                    data_size = self._nested_collector.data_size[col_idx]
+                else:
+                    data_size = self.data_sizes[col_idx]
             else:
                 data_size = self.batch_rows * <size_t>self.type_sizes[col_idx]
 
@@ -308,27 +348,56 @@ cdef class PGExtractor:
 
     cdef unsigned char* _build_body(self, size_t* body_size) except NULL:
         cdef:
-            int col_idx
+            int col_idx, num_levels, level_idx
             size_t current_offset = 0
             size_t validity_size
             size_t offset_size
             size_t data_size
             unsigned char* body
+            NestedLevel* lvl
 
         body = <unsigned char*>malloc(self.batch_body_length)
+        if body == NULL:
+            body_size[0] = 0
+            return NULL
         memset(body, 0, self.batch_body_length)
 
         for col_idx in range(self.columns):
+            # 1. Validity внешнего уровня
             if self.null_counts[col_idx] > 0:
                 validity_size = (self.batch_rows + 7) // 8
                 memcpy(body + current_offset, self.validity_buffers[col_idx], validity_size)
                 current_offset += self._align_to_8(validity_size)
 
+            # 2. Вложенные уровни
+            if self._nested_collector.has_levels(col_idx):
+                num_levels = self._nested_collector.col_level_count[col_idx]
+                for level_idx in range(num_levels - 1, -1, -1):
+                    lvl = self._nested_collector.get_level(col_idx, level_idx)
+                    
+                    # Validity только для уровня 0
+                    if level_idx == 0:
+                        validity_size = self._nested_collector.validity_sizes[col_idx]
+                        if validity_size > 0:
+                            memcpy(body + current_offset, self._nested_collector.validity_buffers[col_idx], validity_size)
+                            current_offset += self._align_to_8(validity_size)
+                    
+                    # Offsets
+                    memcpy(body + current_offset, lvl.offsets, lvl.offsets_size)
+                    current_offset += self._align_to_8(lvl.offsets_size)
+            else:
+                # Нет вложенности
+                if self.type_sizes[col_idx] == 0:
+                    offset_size = (self.batch_rows + 1) * 4
+                    memcpy(body + current_offset, self.offset_buffers[col_idx], offset_size)
+                    current_offset += self._align_to_8(offset_size)
+
+            # 3. Data
             if self.type_sizes[col_idx] == 0:
-                offset_size = (self.batch_rows + 1) * 4
-                memcpy(body + current_offset, self.offset_buffers[col_idx], offset_size)
-                current_offset += self._align_to_8(offset_size)
-                data_size = self.data_sizes[col_idx]
+                if self._nested_collector.has_levels(col_idx):
+                    data_size = self._nested_collector.data_size[col_idx]
+                else:
+                    data_size = self.data_sizes[col_idx]
             else:
                 data_size = self.batch_rows * <size_t>self.type_sizes[col_idx]
 

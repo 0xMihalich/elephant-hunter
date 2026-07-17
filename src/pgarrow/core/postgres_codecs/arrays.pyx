@@ -1,54 +1,44 @@
-from libc.stdint cimport int32_t, uint32_t
-from libc.string cimport memcpy
-from libc.stdlib cimport malloc, free
+from libc.stdint cimport int32_t
 
-from pgarrow.core.pgcopy.io_numbers cimport (
-    read_int32,
-    write_int32,
-    read_uint32,
-)
-from pgarrow.core.pgcopy.nested cimport NestedBufferCollector
+from pgarrow.core.pgcopy.io_numbers cimport read_int32, write_int32
+from pgarrow.core.pgcopy.nested cimport NestedBufferCollector, NestedLevel
 from pgarrow.core.pgcopy.oid_map cimport convert_by_oid
+from pgarrow.core.pgcopy.utils cimport set_validity_bit
 
 
-cdef void _write_offsets_level(
-    unsigned char** arrow_buffer,
-    int32_t* dims,
-    int32_t num_dim,
-    int32_t current_dim,
-    int32_t elem_idx,
-    int32_t* element_sizes,
+cdef inline void _prepare_level(
+    NestedBufferCollector collector,
+    int col_idx,
+    int level_idx,
+    NestedLevel** lvl,
+    unsigned char** offset_ptr,
+    size_t total_elements,
 ) noexcept nogil:
-    """Recursively write offsets for nested lists."""
-    cdef int32_t j
-    cdef int32_t current_offset = 0
-    cdef int32_t child_size = 1
-    cdef int32_t k
+    cdef size_t needed = (total_elements + 1) * sizeof(int32_t)
+    lvl[0] = collector.get_level(col_idx, level_idx)
+    collector.ensure_capacity(
+        &lvl[0].offsets,
+        &lvl[0].offsets_size,
+        &lvl[0].offsets_capacity,
+        needed
+    )
+    offset_ptr[0] = lvl[0].offsets + lvl[0].offsets_size
 
-    if current_dim >= num_dim:
-        return
 
-    if current_dim == num_dim - 1:
-        write_int32(arrow_buffer, 0)
-        for j in range(dims[current_dim]):
-            if element_sizes[elem_idx + j] != -1:
-                current_offset += element_sizes[elem_idx + j]
-            write_int32(arrow_buffer, current_offset)
-    else:
-        write_int32(arrow_buffer, 0)
+cdef inline int32_t _read_length(
+    NestedBufferCollector collector,
+    int col_idx,
+    const unsigned char** pgcopy_buffer,
+) noexcept nogil:
+    """Read length and set validity bit."""
 
-        for k in range(current_dim + 1, num_dim):
-            child_size *= dims[k]
-
-        for j in range(dims[current_dim]):
-            _write_offsets_level(
-                arrow_buffer,
-                dims,
-                num_dim,
-                current_dim + 1,
-                elem_idx + j * child_size,
-                element_sizes
-            )
+    cdef int32_t length = read_int32(pgcopy_buffer)
+    return set_validity_bit(
+        collector.validity_buffers[col_idx],
+        &collector.null_counts[col_idx],
+        length,
+        collector.row_idx[col_idx],
+    )
 
 
 cdef void _array(
@@ -59,48 +49,51 @@ cdef void _array(
     int col_idx,
 ) noexcept nogil:
     """Convert multidimensional array from pgcopy to Arrow List."""
-    
-    cdef uint32_t num_dim
-    cdef uint32_t has_null
-    cdef int32_t[16] dims
-    cdef int32_t total_elements = 1
-    cdef int i, oid
-    cdef int32_t* element_sizes = NULL
-    cdef int32_t total_data_size = 0
-    cdef const unsigned char* temp_ptr
-    cdef int32_t element_length
-    cdef unsigned char* flat_data = NULL
-    cdef unsigned char* flat_ptr
 
-    num_dim = read_uint32(pgcopy_buffer)
-    has_null = read_uint32(pgcopy_buffer)
-    oid = <int>read_uint32(pgcopy_buffer)
+    cdef:
+        int i, j, num_dim, oid, level_count
+        size_t validity_needed, total_count, total_elements = 1
+        int32_t element_length
+        NestedLevel* lvl
+        unsigned char* offset_ptr
+
+    level_count = collector.col_level_count[col_idx]
+    num_dim = <int>read_int32(pgcopy_buffer)
+    read_int32(pgcopy_buffer)
+    oid = <int>read_int32(pgcopy_buffer)
 
     for i in range(num_dim):
-        dims[i] = read_uint32(pgcopy_buffer)
-        pgcopy_buffer[0] += 4
-        total_elements *= dims[i]
+        total_count = <size_t>read_int32(pgcopy_buffer)
+        read_int32(pgcopy_buffer)
+        _prepare_level(collector, col_idx, num_dim - i, &lvl, &offset_ptr, total_count)
+        total_elements *= total_count
 
-    element_sizes = <int32_t*>malloc(total_elements * sizeof(int32_t))
-    temp_ptr = pgcopy_buffer[0]
+        for j in range(collector.get_count(col_idx, num_dim - i + 1)):
+            lvl.last_value += total_count
+            write_int32(&offset_ptr, <int32_t>lvl.last_value)
+            lvl.offsets_size += 4
+
+        lvl.total_count += total_count
+
+    validity_needed = (total_elements + 7) // 8
+    collector.ensure_capacity(
+        &collector.validity_buffers[col_idx],
+        &collector.validity_sizes[col_idx],
+        &collector.validity_capacities[col_idx],
+        validity_needed
+    )
+    collector.validity_sizes[col_idx] += validity_needed
+    _prepare_level(collector, col_idx, 0, &lvl, &offset_ptr, total_elements)
 
     for i in range(total_elements):
-        element_length = read_int32(&temp_ptr)
-        element_sizes[i] = element_length
-        if element_length != -1:
-            total_data_size += element_length
+        element_length = _read_length(collector, col_idx, pgcopy_buffer)
 
-    flat_data = <unsigned char*>malloc(total_data_size)
-    flat_ptr = flat_data
+        if element_length > 0:
+            convert_by_oid(oid, pgcopy_buffer, arrow_buffer, element_length, collector, col_idx)
+            collector.data_size[col_idx] += element_length
 
-    for i in range(total_elements):
-        element_length = read_int32(pgcopy_buffer)
+        write_int32(&offset_ptr, <int32_t>collector.data_size[col_idx])
+        collector.row_idx[col_idx] += 1
 
-        if element_length != -1:
-            convert_by_oid(oid, pgcopy_buffer, &flat_ptr, element_length, collector, col_idx)
-
-    _write_offsets_level(arrow_buffer, dims, num_dim, 0, 0, element_sizes)
-    memcpy(arrow_buffer[0], flat_data, total_data_size)
-    arrow_buffer[0] += total_data_size
-    free(flat_data)
-    free(element_sizes)
+    lvl.offsets_size += total_elements * sizeof(int32_t)
+    lvl.total_count += total_elements

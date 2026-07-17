@@ -42,10 +42,12 @@ class PGArrow:
         self.columns = columns
         self.pgcopy = pgcopy
         self._oids = [column.oid for column in self.columns]
+        self.nesting = [column.nested or 0 for column in self.columns]
         self._rows_per_batch = rows_per_batch
         self._extractor = PGExtractor(
             self.pgcopy,
             self._oids,
+            self.nesting,
             self._rows_per_batch,
         )
 
