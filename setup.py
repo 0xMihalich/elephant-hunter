@@ -4,62 +4,6 @@ from Cython.Build import cythonize
 
 extensions = [
     Extension(
-        "pgarrow.core.arrowlib._binary",
-        ["src/pgarrow/core/arrowlib/_binary.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib._bool",
-        ["src/pgarrow/core/arrowlib/_bool.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib._date",
-        ["src/pgarrow/core/arrowlib/_date.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib._decimal",
-        ["src/pgarrow/core/arrowlib/_decimal.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib._fixed_size_binary",
-        ["src/pgarrow/core/arrowlib/_fixed_size_binary.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib._floating_point",
-        ["src/pgarrow/core/arrowlib/_floating_point.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib._int",
-        ["src/pgarrow/core/arrowlib/_int.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib._interval",
-        ["src/pgarrow/core/arrowlib/_interval.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib._key_value",
-        ["src/pgarrow/core/arrowlib/_key_value.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib._list",
-        ["src/pgarrow/core/arrowlib/_list.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib._time",
-        ["src/pgarrow/core/arrowlib/_time.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib._timestamp",
-        ["src/pgarrow/core/arrowlib/_timestamp.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib._utf8",
-        ["src/pgarrow/core/arrowlib/_utf8.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib.buffer",
-        ["src/pgarrow/core/arrowlib/buffer.pyx"],
-    ),
-    Extension(
         "pgarrow.core.arrowlib.builder",
         ["src/pgarrow/core/arrowlib/builder.pyx"],
     ),
@@ -68,150 +12,126 @@ extensions = [
         ["src/pgarrow/core/arrowlib/codecs.pyx"],
     ),
     Extension(
-        "pgarrow.core.arrowlib.field_node",
-        ["src/pgarrow/core/arrowlib/field_node.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib.field",
-        ["src/pgarrow/core/arrowlib/field.pyx"],
-    ),
-    Extension(
         "pgarrow.core.arrowlib.flags",
         ["src/pgarrow/core/arrowlib/flags.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib.message",
-        ["src/pgarrow/core/arrowlib/message.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib.record_batch",
-        ["src/pgarrow/core/arrowlib/record_batch.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.arrowlib.schema",
-        ["src/pgarrow/core/arrowlib/schema.pyx"],
     ),
     Extension(
         "pgarrow.core.arrowlib.table",
         ["src/pgarrow/core/arrowlib/table.pyx"],
     ),
     Extension(
-        "pgarrow.core.arrowlib.types",
-        ["src/pgarrow/core/arrowlib/types.pyx"],
+        "pgarrow.core.extractor",
+        ["src/pgarrow/core/extractor.pyx"],
     ),
     Extension(
-        "pgarrow.core.arrow_map",
-        ["src/pgarrow/core/arrow_map.pyx"],
+        "pgarrow.core.mapping",
+        ["src/pgarrow/core/mapping.pyx"],
     ),
     Extension(
-        "pgarrow.core.arrow_message",
-        ["src/pgarrow/core/arrow_message.pyx"],
+        "pgarrow.core.message",
+        ["src/pgarrow/core/message.pyx"],
     ),
     Extension(
-        "pgarrow.core.arrow_record_batch",
-        ["src/pgarrow/core/arrow_record_batch.pyx"],
+        "pgarrow.core.nested",
+        ["src/pgarrow/core/nested.pyx"],
     ),
     Extension(
-        "pgarrow.core.arrow_schema",
-        ["src/pgarrow/core/arrow_schema.pyx"],
+        "pgarrow.core.reader",
+        ["src/pgarrow/core/reader.pyx"],
     ),
     Extension(
-        "pgarrow.core.pgcopy.io_numbers",
-        ["src/pgarrow/core/pgcopy/io_numbers.pyx"],
+        "pgarrow.core.record_batch",
+        ["src/pgarrow/core/record_batch.pyx"],
     ),
     Extension(
-        "pgarrow.core.pgcopy.oid_map",
-        ["src/pgarrow/core/pgcopy/oid_map.pyx"],
+        "pgarrow.core.schema",
+        ["src/pgarrow/core/schema.pyx"],
     ),
     Extension(
-        "pgarrow.core.postgres_codecs.arrays",
-        ["src/pgarrow/core/postgres_codecs/arrays.pyx"],
+        "pgarrow.core.utils",
+        ["src/pgarrow/core/utils.pyx"],
     ),
     Extension(
-        "pgarrow.core.postgres_codecs.bools",
-        ["src/pgarrow/core/postgres_codecs/bools.pyx"],
+        "pgarrow.core.pgcodecs.io",
+        ["src/pgarrow/core/pgcodecs/io.pyx"],
     ),
     Extension(
-        "pgarrow.core.postgres_codecs.chars",
-        ["src/pgarrow/core/postgres_codecs/chars.pyx"],
+        "pgarrow.core.pgcodecs.arrays",
+        ["src/pgarrow/core/pgcodecs/arrays.pyx"],
     ),
     Extension(
-        "pgarrow.core.postgres_codecs.dates",
-        ["src/pgarrow/core/postgres_codecs/dates.pyx"],
+        "pgarrow.core.pgcodecs.bools",
+        ["src/pgarrow/core/pgcodecs/bools.pyx"],
     ),
     Extension(
-        "pgarrow.core.postgres_codecs.floats",
-        ["src/pgarrow/core/postgres_codecs/floats.pyx"],
+        "pgarrow.core.pgcodecs.bytes",
+        ["src/pgarrow/core/pgcodecs/bytes.pyx"],
     ),
     Extension(
-        "pgarrow.core.postgres_codecs.geometry",
-        ["src/pgarrow/core/postgres_codecs/geometry.pyx"],
+        "pgarrow.core.pgcodecs.dates",
+        ["src/pgarrow/core/pgcodecs/dates.pyx"],
     ),
     Extension(
-        "pgarrow.core.postgres_codecs.integers",
-        ["src/pgarrow/core/postgres_codecs/integers.pyx"],
+        "pgarrow.core.pgcodecs.floats",
+        ["src/pgarrow/core/pgcodecs/floats.pyx"],
     ),
     Extension(
-        "pgarrow.core.postgres_codecs.intervals",
-        ["src/pgarrow/core/postgres_codecs/intervals.pyx"],
+        "pgarrow.core.pgcodecs.geometry",
+        ["src/pgarrow/core/pgcodecs/geometry.pyx"],
     ),
     Extension(
-        "pgarrow.core.postgres_codecs.networks",
-        ["src/pgarrow/core/postgres_codecs/networks.pyx"],
+        "pgarrow.core.pgcodecs.integers",
+        ["src/pgarrow/core/pgcodecs/integers.pyx"],
     ),
     Extension(
-        "pgarrow.core.postgres_codecs.numerics",
-        ["src/pgarrow/core/postgres_codecs/numerics.pyx"],
+        "pgarrow.core.pgcodecs.intervals",
+        ["src/pgarrow/core/pgcodecs/intervals.pyx"],
     ),
     Extension(
-        "pgarrow.core.postgres_codecs.times",
-        ["src/pgarrow/core/postgres_codecs/times.pyx"],
+        "pgarrow.core.pgcodecs.networks",
+        ["src/pgarrow/core/pgcodecs/networks.pyx"],
     ),
     Extension(
-        "pgarrow.core.postgres_codecs.timestamps",
-        ["src/pgarrow/core/postgres_codecs/timestamps.pyx"],
+        "pgarrow.core.pgcodecs.numerics",
+        ["src/pgarrow/core/pgcodecs/numerics.pyx"],
     ),
     Extension(
-        "pgarrow.core.postgres_codecs.uuids",
-        ["src/pgarrow/core/postgres_codecs/uuids.pyx"],
+        "pgarrow.core.pgcodecs.times",
+        ["src/pgarrow/core/pgcodecs/times.pyx"],
     ),
     Extension(
-        "pgarrow.core.postgres_codecs.vectors",
-        ["src/pgarrow/core/postgres_codecs/vectors.pyx"],
+        "pgarrow.core.pgcodecs.timestamps",
+        ["src/pgarrow/core/pgcodecs/timestamps.pyx"],
     ),
     Extension(
-        "pgarrow.core.pgcopy.reader",
-        ["src/pgarrow/core/pgcopy/reader.pyx"],
+        "pgarrow.core.pgcodecs.uuids",
+        ["src/pgarrow/core/pgcodecs/uuids.pyx"],
     ),
     Extension(
-        "pgarrow.core.pgcopy.extractor",
-        ["src/pgarrow/core/pgcopy/extractor.pyx"],
+        "pgarrow.core.pgcodecs.vectors",
+        ["src/pgarrow/core/pgcodecs/vectors.pyx"],
     ),
     Extension(
-        "pgarrow.core.pgcopy.nested",
-        ["src/pgarrow/core/pgcopy/nested.pyx"],
-    ),
-    Extension(
-        "pgarrow.core.pgcopy.utils",
-        ["src/pgarrow/core/pgcopy/utils.pyx"],
+        "pgarrow.convertor",
+        ["src/pgarrow/convertor.pyx"],
     ),
 ]
 
 setup(
     name="pgarrow",
-    version="0.1.0.dev1",
+    version="0.1.0.dev2",
     package_dir={"": "src"},
     packages=[
         "pgarrow",
         "pgarrow.core",
         "pgarrow.core.arrowlib",
-        "pgarrow.core.postgres_codecs",
+        "pgarrow.core.pgcodecs",
     ],
     package_data={
         "pgarrow": [
             "core/*.pxd",
             "core/arrowlib/*.pxd",
-            "core/postgres_codecs/*.pxd",
+            "core/pgcodecs/*.pxd",
         ]
     },
     ext_modules=cythonize(

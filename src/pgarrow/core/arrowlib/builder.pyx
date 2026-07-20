@@ -1,3 +1,4 @@
+from cython cimport final
 from cpython.buffer cimport PyBUF_READ
 from cpython.memoryview cimport PyMemoryView_FromMemory
 from libc.stdint cimport (
@@ -29,6 +30,7 @@ cdef short VTABLE_METADATA_FIELDS = 2
 cdef size_t MAX_BUFFER_SIZE = 2**31
 
 
+@final
 cdef class Builder:
     """A Builder is used to construct one or more FlatBuffers."""
 
@@ -49,7 +51,7 @@ cdef class Builder:
         self.force_defaults = False
         self.finished = False
 
-    cpdef void clear(self):
+    cdef void clear(self):
         self.vtables.clear()
         self.clear_current_vtable()
         self.object_end = 0
@@ -85,15 +87,15 @@ cdef class Builder:
         if not self.finished:
             raise RuntimeError()
 
-    cpdef size_t offset(self):
+    cdef size_t offset(self):
         return self.capacity - self.head
 
-    cpdef memoryview output(self) except *:
+    cdef memoryview output(self) except *:
         self.assert_not_finished()
         cdef size_t size = self.capacity - self.head
         return PyMemoryView_FromMemory(<char*>(self.buf + self.head), size, PyBUF_READ)
 
-    cpdef void start_object(self, int numfields) except *:
+    cdef void start_object(self, int numfields) except *:
         cdef int i
         self.vtable_length = numfields
         self.assert_not_nested()
@@ -106,12 +108,12 @@ cdef class Builder:
         self.object_end = self.offset()
         self.nested = True
 
-    cpdef int end_object(self) except *:
+    cdef int end_object(self) except *:
         self.assert_nested()
         self.nested = False
         return self.write_vtable()
 
-    cpdef void pad(self, int n) noexcept:
+    cdef void pad(self, int n) noexcept:
 
         if n <= 0:
             return
@@ -119,7 +121,7 @@ cdef class Builder:
         self.head -= n
         memset(self.buf + self.head, 0, n)
 
-    cpdef void grow_byte_buffer(self) except *:
+    cdef void grow_byte_buffer(self) except *:
         if self.capacity == MAX_BUFFER_SIZE:
             raise RuntimeError("Cannot grow buffer beyond 2 gigabytes")
         
@@ -138,7 +140,7 @@ cdef class Builder:
         self.head = new_capacity - old_size
         self.capacity = new_capacity
 
-    cpdef void prep(self, size_t size, size_t additional_bytes) except *:
+    cdef void prep(self, size_t size, size_t additional_bytes) except *:
         
         if size > self.minalign:
             self.minalign = size
@@ -156,7 +158,7 @@ cdef class Builder:
         self.head = head
         self.pad(align_size)
 
-    cpdef void prepend_soffset_t_relative(self, size_t off) except *:
+    cdef void prepend_soffset_t_relative(self, size_t off) except *:
         cdef size_t off2, offset
         self.prep(SOFFSET.bytewidth, 0)
         offset = self.offset()
@@ -165,7 +167,7 @@ cdef class Builder:
         off2 = offset - off + SOFFSET.bytewidth
         self.place_soffset_t(off2)
 
-    cpdef void prepend_uoffset_t_relative(self, uint32_t off) except *:
+    cdef void prepend_uoffset_t_relative(self, uint32_t off) except *:
         cdef uint32_t off2, offset
         self.prep(UOFFSET.bytewidth, 0)
         offset = self.offset()
@@ -176,11 +178,11 @@ cdef class Builder:
         off2 = offset - off + UOFFSET.bytewidth
         self.place_uoffset_t(off2)
 
-    cpdef void place_soffset_t(self, int32_t x):
+    cdef void place_soffset_t(self, int32_t x):
         self.head -= SOFFSET.bytewidth
         pack(SOFFSET.flag_id, self.buf, self.head, <void*>&x)
 
-    cpdef void place_uoffset_t(self, uint32_t x):
+    cdef void place_uoffset_t(self, uint32_t x):
         self.head -= UOFFSET.bytewidth
         pack(UOFFSET.flag_id, self.buf, self.head, <void*>&x)
 
@@ -188,7 +190,7 @@ cdef class Builder:
         self.head -= flags.bytewidth
         pack(flags.flag_id, self.buf, self.head, x)
 
-    cpdef size_t start_vector(
+    cdef size_t start_vector(
         self,
         size_t elem_size,
         size_t num_elems,
@@ -201,14 +203,14 @@ cdef class Builder:
         self.prep(alignment, elem_size * num_elems)
         return self.offset()
 
-    cpdef size_t end_vector(self):
+    cdef size_t end_vector(self):
         self.assert_nested()
         self.nested = False
         self.place_uoffset_t(self.vector_num_elems)
         self.vector_num_elems = 0
         return self.offset()
 
-    cpdef size_t create_string(self, bytes s) except *:
+    cdef size_t create_string(self, bytes s) except *:
         cdef size_t payload_len = len(s)
         cdef size_t new_head
         cdef uint8_t zero = 0
@@ -221,7 +223,7 @@ cdef class Builder:
         self.vector_num_elems = payload_len
         return self.end_vector()
 
-    cpdef size_t create_vector_of_tables(self, list offsets) except *:
+    cdef size_t create_vector_of_tables(self, list offsets) except *:
         cdef uint32_t idx, count = len(offsets)
         self.start_vector(UOFFSET.bytewidth, count, UOFFSET.bytewidth)
 
@@ -230,7 +232,7 @@ cdef class Builder:
 
         return self.end_vector()
 
-    cpdef void slot(self, size_t slotnum) except *:
+    cdef void slot(self, size_t slotnum) except *:
         self.assert_nested()
         self.current_vtable[slotnum] = <int>self.offset()
 
@@ -270,7 +272,7 @@ cdef class Builder:
         self.finished = True
         return self.head
 
-    cpdef size_t finish(
+    cdef size_t finish(
         self,
         uint32_t root_table,
         bytes file_identifier = b"",
@@ -298,7 +300,7 @@ cdef class Builder:
             self.prepend(flags, <void*>&x)
             self.slot(o)
 
-    cpdef void prepend_bool_slot(
+    cdef void prepend_bool_slot(
         self,
         uint32_t o,
         bint x,
@@ -306,7 +308,7 @@ cdef class Builder:
     ) except *:
         self.prepend_slot(BOOLFLAGS, o, <int64_t>x, <int64_t>d)
 
-    cpdef void prepend_uint8_slot(
+    cdef void prepend_uint8_slot(
         self,
         uint32_t o,
         uint8_t x,
@@ -314,7 +316,7 @@ cdef class Builder:
     ) except *:
         self.prepend_slot(UINT8FLAGS, o, <int64_t>x, <int64_t>d)
 
-    cpdef void prepend_int16_slot(
+    cdef void prepend_int16_slot(
         self,
         uint32_t o,
         int16_t x,
@@ -322,7 +324,7 @@ cdef class Builder:
     ) except *:
         self.prepend_slot(INT16FLAGS, o, <int64_t>x, <int64_t>d)
 
-    cpdef void prepend_int32_slot(
+    cdef void prepend_int32_slot(
         self,
         uint32_t o,
         int32_t x,
@@ -330,7 +332,7 @@ cdef class Builder:
     ) except *:
         self.prepend_slot(SOFFSET, o, <int64_t>x, <int64_t>d)
 
-    cpdef void prepend_int64_slot(
+    cdef void prepend_int64_slot(
         self,
         uint32_t o,
         int64_t x,
@@ -338,7 +340,7 @@ cdef class Builder:
     ) except *:
         self.prepend_slot(INT64FLAGS, o, x, d)
 
-    cpdef void prepend_uoffset_relative_slot(
+    cdef void prepend_uoffset_relative_slot(
         self,
         uint32_t o,
         uint32_t x,
@@ -348,10 +350,10 @@ cdef class Builder:
             self.prepend_uoffset_t_relative(x)
             self.slot(o)
 
-    cpdef void prepend_voffset(self, uint16_t x) except *:
+    cdef void prepend_voffset(self, uint16_t x) except *:
         self.prepend(VOFFSET, <void*>&x)
 
-    cpdef uint32_t write_vtable(self):
+    cdef uint32_t write_vtable(self):
         cdef:
             uint32_t object_offset
             uint32_t object_size

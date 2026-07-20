@@ -15,7 +15,7 @@ cdef class Table:
         self.buf = buf
         self.pos = pos
 
-    cdef uint32_t get(self, Flags flags, uint32_t off):
+    cdef uint32_t get(self, Flags flags, uint32_t off) noexcept nogil:
         """Get retrieves a value of the type specified by `flags`  at the
 
         given offset.
@@ -25,7 +25,7 @@ cdef class Table:
         unpack(flags.flag_id, <const unsigned char*>self.buf, off, <void*>&value)
         return value
 
-    cdef uint32_t offset(self, uint32_t vtable_offset):
+    cdef uint32_t offset(self, uint32_t vtable_offset) noexcept nogil:
         """Offset provides access into the Table's vtable.
 
         Deprecated fields are ignored by checking the vtable's length.
@@ -46,9 +46,9 @@ cdef class Table:
         off += self.get(UOFFSET, off)
         start = off + UOFFSET.bytewidth
         length = self.get(UOFFSET, off)
-        return bytes(self.buf[start: start + length])
+        return self.buf[start: start + length]
 
-    cdef void union(self, Table table, uint32_t off):
+    cdef void union(self, Table table, uint32_t off) noexcept nogil:
         """Union initializes any Table-derived type to point to the union at
 
         the given offset.
@@ -58,12 +58,12 @@ cdef class Table:
         table.pos = self.indirect(off)
         table.buf = self.buf
 
-    cdef uint32_t indirect(self, uint32_t off):
+    cdef uint32_t indirect(self, uint32_t off) noexcept nogil:
         """Indirect retrieves the relative offset stored at `offset`."""
 
         return off + self.get(UOFFSET, off)
 
-    cdef uint32_t vector_len(self, uint32_t off):
+    cdef uint32_t vector_len(self, uint32_t off) noexcept nogil:
         """VectorLen retrieves the length of the vector whose offset is stored
 
         at "off" in this object.
@@ -73,7 +73,7 @@ cdef class Table:
         off += self.get(UOFFSET, off)
         return self.get(UOFFSET, off)
 
-    cdef uint32_t vector(self, uint32_t off):
+    cdef uint32_t vector(self, uint32_t off) noexcept nogil:
         """Vector retrieves the start of data of the vector whose offset is
 
         stored at "off" in this object.

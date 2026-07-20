@@ -1,3 +1,4 @@
+from cython cimport final
 from libc.stdint cimport (
     int8_t,
     int16_t,
@@ -35,6 +36,7 @@ from pgarrow.core.arrowlib.codecs cimport (
 )
 
 
+@final
 cdef class Flags:
     def __init__(self, bytewidth: int, flag_id: int) -> None:
         self.bytewidth = bytewidth
@@ -57,7 +59,7 @@ cdef Flags UOFFSET = UINT32FLAGS
 cdef Flags VOFFSET = UINT16FLAGS
 
 
-cdef inline void unpack(int flag_id, const unsigned char* buf, uint32_t head, void* value):
+cdef inline void unpack(int flag_id, const unsigned char* buf, uint32_t head, void* value) noexcept nogil:
     """Read value from buffer by flag_id into pointer."""
 
     if flag_id == BOOL:
@@ -84,7 +86,7 @@ cdef inline void unpack(int flag_id, const unsigned char* buf, uint32_t head, vo
         (<double*>value)[0] = read_float64(buf, head)
 
 
-cdef inline void pack(int flag_id, unsigned char* buf, uint32_t head, void* value):
+cdef inline void pack(int flag_id, unsigned char* buf, uint32_t head, void* value) noexcept nogil:
     """Write value to buffer by flag_id using void* pointer."""
 
     if flag_id == BOOL:

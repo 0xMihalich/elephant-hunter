@@ -36,5 +36,5 @@ cdef Flags UOFFSET
 cdef Flags VOFFSET
 
 
-cdef void unpack(int flag_id, const unsigned char* buf, uint32_t head, void* value)
-cdef void pack(int flag_id, unsigned char* buf, uint32_t head, void* value)
+cdef void unpack(int flag_id, const unsigned char* buf, uint32_t head, void* value) noexcept nogil
+cdef void pack(int flag_id, unsigned char* buf, uint32_t head, void* value) noexcept nogil
