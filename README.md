@@ -80,6 +80,8 @@ print("Finished:", pgarrow.is_finished)
 
 ## Массивы
 
+! На данный момент поддерживается корректное создание Schema, создание RecordBatch в разработке. !
+
 ```python
 # Пример массива
 columns = [

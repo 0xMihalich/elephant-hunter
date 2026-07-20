@@ -13,11 +13,10 @@ cdef class PGExtractor:
     cdef readonly int32_t rows
     cdef readonly int32_t batch_rows
     cdef readonly list oids
-    cdef readonly list nesting
     cdef readonly list type_sizes
     cdef readonly list sizes
     cdef readonly list offsets
-    cdef size_t* null_counts
+    cdef readonly list null_counts
     cdef unsigned char** validity_buffers
     cdef unsigned char** data_buffers
     cdef unsigned char** offset_buffers

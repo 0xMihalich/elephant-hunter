@@ -18,7 +18,6 @@ class PGExtractor:
         self,
         path: str | BufferedReader,
         oids: list[int],
-        nesting: list[int],
         rows_per_batch: int = 8192,
     ) -> None: ...
     def __dealloc__(self) -> None: ...
