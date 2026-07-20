@@ -199,7 +199,7 @@ extensions = [
 
 setup(
     name="pgarrow",
-    version="0.1.0.dev1",
+    version="0.1.0.dev0",
     package_dir={"": "src"},
     packages=[
         "pgarrow",
