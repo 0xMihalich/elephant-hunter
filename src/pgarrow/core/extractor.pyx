@@ -187,7 +187,7 @@ cdef class PGExtractor:
                 self.data_sizes[col_idx] = 0
                 self.offset_sizes[col_idx] = ((self.rows_per_batch + 1) * 4 + 7) & ~7
 
-    cpdef void compile_batch_buffers(self):
+    cdef void compile_batch_buffers(self):
         """Read data into buffers until rows_per_batch or EOF."""
 
         cdef:
@@ -253,7 +253,7 @@ cdef class PGExtractor:
 
         self._calc_metadata()
 
-    cpdef void set_batch_rows(self, size_t rows_per_batch):
+    cdef void set_batch_rows(self, size_t rows_per_batch):
         """Change batch size and reinitialize buffers."""
 
         if rows_per_batch <= 0:
@@ -264,7 +264,7 @@ cdef class PGExtractor:
         self._init_buffers()
         memset(self.null_counts, 0, self.columns * sizeof(size_t))
 
-    cpdef void close(self):
+    cdef void close(self):
         _cleanup_io_functions()
         self.finished = True
         self._reader.close()
@@ -378,7 +378,7 @@ cdef class PGExtractor:
         body_size[0] = self.batch_body_length
         return body
 
-    cpdef memoryview build_body(self):
+    cdef memoryview build_body(self):
         """Build complete body and return as memoryview."""
 
         cdef:
