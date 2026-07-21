@@ -85,7 +85,7 @@ cdef class PGArrow:
         if not self.is_finished:
             self._extractor.close()
 
-    def stream(self) -> Generator[bytearray | memoryview, None, None]:
+    def stream(self) -> Generator[memoryview, None, None]:
         """Generate Apache Arrow Stream."""
 
         if self.is_finished:

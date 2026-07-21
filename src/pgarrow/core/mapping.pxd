@@ -114,8 +114,9 @@ cdef enum Oid:
     XML = 142
 
 
-cdef dict OID_TYPE
-cdef dict INTERNAL_TYPE
+cdef int[4096] OID_TYPE
+cdef int[4096] INTERNAL_TYPE
+cdef void _init_mapping()
 cdef size_t item_size(int oid) noexcept nogil
 ctypedef void (*io_function)(
     const unsigned char** pgcopy_buffer,

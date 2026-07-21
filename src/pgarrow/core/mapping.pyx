@@ -19,128 +19,136 @@ from pgarrow.core.pgcodecs.uuids cimport uuid_codec
 from pgarrow.core.pgcodecs.vectors cimport vector_codec
 
 
-cdef dict OID_TYPE = {
-    Oid._BIT: Type.List,
-    Oid._BOOL: Type.List,
-    Oid._BOX: Type.List,
-    Oid._BPCHAR: Type.List,
-    Oid._BYTEA: Type.List,
-    Oid._CHAR: Type.List,
-    Oid._CIDR: Type.List,
-    Oid._CIRCLE: Type.List,
-    Oid._DATE: Type.List,
-    Oid._FLOAT4: Type.List,
-    Oid._FLOAT8: Type.List,
-    Oid._INET: Type.List,
-    Oid._INT2: Type.List,
-    Oid._INT4: Type.List,
-    Oid._INT8: Type.List,
-    Oid._INTERVAL: Type.List,
-    Oid._JSON: Type.List,
-    Oid._JSONB: Type.List,
-    Oid._LINE: Type.List,
-    Oid._LSEG: Type.List,
-    Oid._MACADDR: Type.List,
-    Oid._MACADDR8: Type.List,
-    Oid._MONEY: Type.List,
-    Oid._NUMERIC: Type.List,
-    Oid._OID: Type.List,
-    Oid._PATH: Type.List,
-    Oid._POINT: Type.List,
-    Oid._POLYGON: Type.List,
-    Oid._TEXT: Type.List,
-    Oid._TIME: Type.List,
-    Oid._TIMESTAMP: Type.List,
-    Oid._TIMESTAMPTZ: Type.List,
-    Oid._TIMETZ: Type.List,
-    Oid._TSQUERY: Type.List,
-    Oid._TSVECTOR: Type.List,
-    Oid._UUID: Type.List,
-    Oid._VARBIT: Type.List,
-    Oid._VARCHAR: Type.List,
-    Oid._XML: Type.List,
-    Oid.ATTNAME: Type.Utf8,
-    Oid.BIT: Type.Int,
-    Oid.BOOL: Type.Bool,
-    Oid.BOX: Type.Utf8,
-    Oid.BPCHAR: Type.Utf8,
-    Oid.BYTEA: Type.Binary,
-    Oid.CHAR: Type.Utf8,
-    Oid.CIDR: Type.Utf8,
-    Oid.CIRCLE: Type.Utf8,
-    Oid.DATE: Type.Date,
-    Oid.FLOAT4: Type.FloatingPoint,
-    Oid.FLOAT8: Type.FloatingPoint,
-    Oid.INET: Type.Utf8,
-    Oid.INT2: Type.Int,
-    Oid.INT4: Type.Int,
-    Oid.INT8: Type.Int,
-    Oid.INTERVAL: Type.Interval,
-    Oid.JSON: Type.Utf8,
-    Oid.JSONB: Type.Binary,
-    Oid.LINE: Type.Utf8,
-    Oid.LSEG: Type.Utf8,
-    Oid.MACADDR: Type.Utf8,
-    Oid.MACADDR8: Type.Utf8,
-    Oid.MONEY: Type.Decimal,
-    Oid.NUMERIC: Type.Decimal,
-    Oid.OID: Type.Int,
-    Oid.PATH: Type.Utf8,
-    Oid.POINT: Type.Utf8,
-    Oid.POLYGON: Type.Utf8,
-    Oid.TEXT: Type.Utf8,
-    Oid.TIME: Type.Time,
-    Oid.TIMESTAMP: Type.Timestamp,
-    Oid.TIMESTAMPTZ: Type.Timestamp,
-    Oid.TIMETZ: Type.Time,
-    Oid.TSQUERY: Type.Utf8,
-    Oid.TSVECTOR: Type.Utf8,
-    Oid.UUID: Type.FixedSizeBinary,
-    Oid.VARBIT: Type.Utf8,
-    Oid.VARCHAR: Type.Utf8,
-    Oid.XML: Type.Utf8,
-}
-cdef dict INTERNAL_TYPE = {
-    Oid._BIT: Oid.BIT,
-    Oid._BOOL: Oid.BOOL,
-    Oid._BOX: Oid.BOX,
-    Oid._BPCHAR: Oid.BPCHAR,
-    Oid._BYTEA: Oid.BYTEA,
-    Oid._CHAR: Oid.CHAR,
-    Oid._CIDR: Oid.CIDR,
-    Oid._CIRCLE: Oid.CIRCLE,
-    Oid._DATE: Oid.DATE,
-    Oid._FLOAT4: Oid.FLOAT4,
-    Oid._FLOAT8: Oid.FLOAT8,
-    Oid._INET: Oid.INET,
-    Oid._INT2: Oid.INT2,
-    Oid._INT4: Oid.INT4,
-    Oid._INT8: Oid.INT8,
-    Oid._INTERVAL: Oid.INTERVAL,
-    Oid._JSON: Oid.JSON,
-    Oid._JSONB: Oid.JSONB,
-    Oid._LINE: Oid.LINE,
-    Oid._LSEG: Oid.LSEG,
-    Oid._MACADDR: Oid.MACADDR,
-    Oid._MACADDR8: Oid.MACADDR8,
-    Oid._MONEY: Oid.MONEY,
-    Oid._NUMERIC: Oid.NUMERIC,
-    Oid._OID: Oid.OID,
-    Oid._PATH: Oid.PATH,
-    Oid._POINT: Oid.POINT,
-    Oid._POLYGON: Oid.POLYGON,
-    Oid._TEXT: Oid.TEXT,
-    Oid._TIME: Oid.TIME,
-    Oid._TIMESTAMP: Oid.TIMESTAMP,
-    Oid._TIMESTAMPTZ: Oid.TIMESTAMPTZ,
-    Oid._TIMETZ: Oid.TIMETZ,
-    Oid._TSQUERY: Oid.TSQUERY,
-    Oid._TSVECTOR: Oid.TSVECTOR,
-    Oid._UUID: Oid.UUID,
-    Oid._VARBIT: Oid.VARBIT,
-    Oid._VARCHAR: Oid.VARCHAR,
-    Oid._XML: Oid.XML,
-}
+cdef size_t MAX_OID = 4096
+cdef int[4096] OID_TYPE
+cdef int[4096] INTERNAL_TYPE
+
+
+cdef void _init_mapping():
+    cdef int i
+    for i in range(MAX_OID):
+        OID_TYPE[i] = 0
+        INTERNAL_TYPE[i] = 0
+
+    OID_TYPE[<int>Oid._BIT] = Type.List
+    OID_TYPE[<int>Oid._BOOL] = Type.List
+    OID_TYPE[<int>Oid._BOX] = Type.List
+    OID_TYPE[<int>Oid._BPCHAR] = Type.List
+    OID_TYPE[<int>Oid._BYTEA] = Type.List
+    OID_TYPE[<int>Oid._CHAR] = Type.List
+    OID_TYPE[<int>Oid._CIDR] = Type.List
+    OID_TYPE[<int>Oid._CIRCLE] = Type.List
+    OID_TYPE[<int>Oid._DATE] = Type.List
+    OID_TYPE[<int>Oid._FLOAT4] = Type.List
+    OID_TYPE[<int>Oid._FLOAT8] = Type.List
+    OID_TYPE[<int>Oid._INET] = Type.List
+    OID_TYPE[<int>Oid._INT2] = Type.List
+    OID_TYPE[<int>Oid._INT4] = Type.List
+    OID_TYPE[<int>Oid._INT8] = Type.List
+    OID_TYPE[<int>Oid._INTERVAL] = Type.List
+    OID_TYPE[<int>Oid._JSON] = Type.List
+    OID_TYPE[<int>Oid._JSONB] = Type.List
+    OID_TYPE[<int>Oid._LINE] = Type.List
+    OID_TYPE[<int>Oid._LSEG] = Type.List
+    OID_TYPE[<int>Oid._MACADDR] = Type.List
+    OID_TYPE[<int>Oid._MACADDR8] = Type.List
+    OID_TYPE[<int>Oid._MONEY] = Type.List
+    OID_TYPE[<int>Oid._NUMERIC] = Type.List
+    OID_TYPE[<int>Oid._OID] = Type.List
+    OID_TYPE[<int>Oid._PATH] = Type.List
+    OID_TYPE[<int>Oid._POINT] = Type.List
+    OID_TYPE[<int>Oid._POLYGON] = Type.List
+    OID_TYPE[<int>Oid._TEXT] = Type.List
+    OID_TYPE[<int>Oid._TIME] = Type.List
+    OID_TYPE[<int>Oid._TIMESTAMP] = Type.List
+    OID_TYPE[<int>Oid._TIMESTAMPTZ] = Type.List
+    OID_TYPE[<int>Oid._TIMETZ] = Type.List
+    OID_TYPE[<int>Oid._TSQUERY] = Type.List
+    OID_TYPE[<int>Oid._TSVECTOR] = Type.List
+    OID_TYPE[<int>Oid._UUID] = Type.List
+    OID_TYPE[<int>Oid._VARBIT] = Type.List
+    OID_TYPE[<int>Oid._VARCHAR] = Type.List
+    OID_TYPE[<int>Oid._XML] = Type.List
+    OID_TYPE[<int>Oid.ATTNAME] = Type.Utf8
+    OID_TYPE[<int>Oid.BIT] = Type.Int
+    OID_TYPE[<int>Oid.BOOL] = Type.Bool
+    OID_TYPE[<int>Oid.BOX] = Type.Utf8
+    OID_TYPE[<int>Oid.BPCHAR] = Type.Utf8
+    OID_TYPE[<int>Oid.BYTEA] = Type.Binary
+    OID_TYPE[<int>Oid.CHAR] = Type.Utf8
+    OID_TYPE[<int>Oid.CIDR] = Type.Utf8
+    OID_TYPE[<int>Oid.CIRCLE] = Type.Utf8
+    OID_TYPE[<int>Oid.DATE] = Type.Date
+    OID_TYPE[<int>Oid.FLOAT4] = Type.FloatingPoint
+    OID_TYPE[<int>Oid.FLOAT8] = Type.FloatingPoint
+    OID_TYPE[<int>Oid.INET] = Type.Utf8
+    OID_TYPE[<int>Oid.INT2] = Type.Int
+    OID_TYPE[<int>Oid.INT4] = Type.Int
+    OID_TYPE[<int>Oid.INT8] = Type.Int
+    OID_TYPE[<int>Oid.INTERVAL] = Type.Interval
+    OID_TYPE[<int>Oid.JSON] = Type.Utf8
+    OID_TYPE[<int>Oid.JSONB] = Type.Binary
+    OID_TYPE[<int>Oid.LINE] = Type.Utf8
+    OID_TYPE[<int>Oid.LSEG] = Type.Utf8
+    OID_TYPE[<int>Oid.MACADDR] = Type.Utf8
+    OID_TYPE[<int>Oid.MACADDR8] = Type.Utf8
+    OID_TYPE[<int>Oid.MONEY] = Type.Decimal
+    OID_TYPE[<int>Oid.NUMERIC] = Type.Decimal
+    OID_TYPE[<int>Oid.OID] = Type.Int
+    OID_TYPE[<int>Oid.PATH] = Type.Utf8
+    OID_TYPE[<int>Oid.POINT] = Type.Utf8
+    OID_TYPE[<int>Oid.POLYGON] = Type.Utf8
+    OID_TYPE[<int>Oid.TEXT] = Type.Utf8
+    OID_TYPE[<int>Oid.TIME] = Type.Time
+    OID_TYPE[<int>Oid.TIMESTAMP] = Type.Timestamp
+    OID_TYPE[<int>Oid.TIMESTAMPTZ] = Type.Timestamp
+    OID_TYPE[<int>Oid.TIMETZ] = Type.Time
+    OID_TYPE[<int>Oid.TSQUERY] = Type.Utf8
+    OID_TYPE[<int>Oid.TSVECTOR] = Type.Utf8
+    OID_TYPE[<int>Oid.UUID] = Type.FixedSizeBinary
+    OID_TYPE[<int>Oid.VARBIT] = Type.Utf8
+    OID_TYPE[<int>Oid.VARCHAR] = Type.Utf8
+    OID_TYPE[<int>Oid.XML] = Type.Utf8
+
+    INTERNAL_TYPE[<int>Oid._BIT] = Oid.BIT
+    INTERNAL_TYPE[<int>Oid._BOOL] = Oid.BOOL
+    INTERNAL_TYPE[<int>Oid._BOX] = Oid.BOX
+    INTERNAL_TYPE[<int>Oid._BPCHAR] = Oid.BPCHAR
+    INTERNAL_TYPE[<int>Oid._BYTEA] = Oid.BYTEA
+    INTERNAL_TYPE[<int>Oid._CHAR] = Oid.CHAR
+    INTERNAL_TYPE[<int>Oid._CIDR] = Oid.CIDR
+    INTERNAL_TYPE[<int>Oid._CIRCLE] = Oid.CIRCLE
+    INTERNAL_TYPE[<int>Oid._DATE] = Oid.DATE
+    INTERNAL_TYPE[<int>Oid._FLOAT4] = Oid.FLOAT4
+    INTERNAL_TYPE[<int>Oid._FLOAT8] = Oid.FLOAT8
+    INTERNAL_TYPE[<int>Oid._INET] = Oid.INET
+    INTERNAL_TYPE[<int>Oid._INT2] = Oid.INT2
+    INTERNAL_TYPE[<int>Oid._INT4] = Oid.INT4
+    INTERNAL_TYPE[<int>Oid._INT8] = Oid.INT8
+    INTERNAL_TYPE[<int>Oid._INTERVAL] = Oid.INTERVAL
+    INTERNAL_TYPE[<int>Oid._JSON] = Oid.JSON
+    INTERNAL_TYPE[<int>Oid._JSONB] = Oid.JSONB
+    INTERNAL_TYPE[<int>Oid._LINE] = Oid.LINE
+    INTERNAL_TYPE[<int>Oid._LSEG] = Oid.LSEG
+    INTERNAL_TYPE[<int>Oid._MACADDR] = Oid.MACADDR
+    INTERNAL_TYPE[<int>Oid._MACADDR8] = Oid.MACADDR8
+    INTERNAL_TYPE[<int>Oid._MONEY] = Oid.MONEY
+    INTERNAL_TYPE[<int>Oid._NUMERIC] = Oid.NUMERIC
+    INTERNAL_TYPE[<int>Oid._OID] = Oid.OID
+    INTERNAL_TYPE[<int>Oid._PATH] = Oid.PATH
+    INTERNAL_TYPE[<int>Oid._POINT] = Oid.POINT
+    INTERNAL_TYPE[<int>Oid._POLYGON] = Oid.POLYGON
+    INTERNAL_TYPE[<int>Oid._TEXT] = Oid.TEXT
+    INTERNAL_TYPE[<int>Oid._TIME] = Oid.TIME
+    INTERNAL_TYPE[<int>Oid._TIMESTAMP] = Oid.TIMESTAMP
+    INTERNAL_TYPE[<int>Oid._TIMESTAMPTZ] = Oid.TIMESTAMPTZ
+    INTERNAL_TYPE[<int>Oid._TIMETZ] = Oid.TIMETZ
+    INTERNAL_TYPE[<int>Oid._TSQUERY] = Oid.TSQUERY
+    INTERNAL_TYPE[<int>Oid._TSVECTOR] = Oid.TSVECTOR
+    INTERNAL_TYPE[<int>Oid._UUID] = Oid.UUID
+    INTERNAL_TYPE[<int>Oid._VARBIT] = Oid.VARBIT
+    INTERNAL_TYPE[<int>Oid._VARCHAR] = Oid.VARCHAR
+    INTERNAL_TYPE[<int>Oid._XML] = Oid.XML
 
 
 cdef inline size_t item_size(int oid) noexcept nogil:
@@ -159,8 +167,6 @@ cdef inline size_t item_size(int oid) noexcept nogil:
 
 
 cdef io_function* IO_FUNCTION = NULL
-cdef size_t MAX_OID = 4096
-
 
 cdef void _init_io_functions():
     global IO_FUNCTION

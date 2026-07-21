@@ -1,6 +1,7 @@
-from cpython.memoryview cimport PyMemoryView_GET_BUFFER
-from cpython.buffer cimport Py_buffer
+from cpython.memoryview cimport PyMemoryView_GET_BUFFER, PyMemoryView_FromMemory
+from cpython.buffer cimport Py_buffer, PyBUF_WRITE
 from libc.stdint cimport int32_t
+from libc.stdlib cimport malloc
 from libc.string cimport memcpy
 
 from pgarrow.core.arrowlib.builder cimport Builder
@@ -10,27 +11,30 @@ from pgarrow.core.arrowlib.codecs cimport write_int32
 cdef memoryview EOF_DATA = memoryview(b"")
 
 
-cdef bytearray _send_message(memoryview data):
+cdef memoryview _send_message(memoryview data):
     cdef:
         Py_buffer* buf
         int32_t data_len = data.nbytes
         size_t total_len = (8 + data_len + 7) & ~7
-        bytearray message = bytearray(total_len)
-        unsigned char* dst = <unsigned char*>message
+        unsigned char* dst = <unsigned char*>malloc(total_len)
         unsigned char* src
+        memoryview result
+
+    if dst == NULL:
+        raise MemoryError()
 
     write_int32(dst, 0, -1)
-    write_int32(dst, 4, total_len - 8)
+    write_int32(dst, 4, <int32_t>(total_len - 8))
 
     if data_len > 0:
         buf = PyMemoryView_GET_BUFFER(data)
         src = <unsigned char*>buf.buf
         memcpy(dst + 8, src, data_len)
 
-    return message
+    return PyMemoryView_FromMemory(<char*>dst, total_len, PyBUF_WRITE)
 
 
-cdef bytearray create_message(
+cdef memoryview create_message(
     Builder builder,
     size_t offset,
     size_t body_length,
@@ -46,5 +50,5 @@ cdef bytearray create_message(
     return _send_message(builder.output())
 
 
-cdef bytearray eof_message():
+cdef memoryview eof_message():
     return _send_message(EOF_DATA)

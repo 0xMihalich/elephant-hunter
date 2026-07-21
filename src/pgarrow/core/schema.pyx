@@ -1,20 +1,31 @@
 from pgarrow.core.arrowlib.builder cimport Builder
-from pgarrow.core.mapping cimport Type, Oid, INTERNAL_TYPE, OID_TYPE
+from pgarrow.core.mapping cimport Type, Oid, INTERNAL_TYPE, OID_TYPE, _init_mapping
 from pgarrow.core.message cimport create_message
 
 
 cdef bytes UTC = b"UTC"
 cdef bytes ITEM = b"item"
-cdef dict START_POINT = {
-    Type.Date: 1,
-    Type.Decimal: 3,
-    Type.FixedSizeBinary: 1,
-    Type.FloatingPoint: 1,
-    Type.Int: 2,
-    Type.Interval: 1,
-    Type.Time: 2,
-    Type.Timestamp: 2,
-}
+
+
+cdef int _get_start_point(int type_id):
+    if type_id == Type.Date:
+        return 1
+    elif type_id == Type.Decimal:
+        return 3
+    elif type_id == Type.FixedSizeBinary:
+        return 1
+    elif type_id == Type.FloatingPoint:
+        return 1
+    elif type_id == Type.Int:
+        return 2
+    elif type_id == Type.Interval:
+        return 1
+    elif type_id == Type.Time:
+        return 2
+    elif type_id == Type.Timestamp:
+        return 2
+    else:
+        return 0
 
 
 cdef size_t _build_type(
@@ -28,7 +39,7 @@ cdef size_t _build_type(
     """Build Arrow type."""
 
     cdef size_t timezone
-    cdef int start_point = START_POINT.get(type_id, 0)
+    cdef int start_point = _get_start_point(type_id)
 
     if type_id is Type.Timestamp and is_signed:
         timezone = builder.create_string(UTC)
@@ -147,15 +158,15 @@ cdef tuple create_type(
 ):
     """Create Arrow type."""
 
-    cdef int child_oid, child_id, type_id = OID_TYPE.get(oid, 0)
+    cdef int child_oid, child_id, type_id = OID_TYPE[oid]
     cdef size_t type_offset, child_offset, children = 0
     cdef int width, prec, sc, iter
     cdef bint is_signed
 
     if type_id is Type.List:
-        child_oid = INTERNAL_TYPE.get(oid, 0)
+        child_oid = INTERNAL_TYPE[oid]
         width, prec, sc, is_signed = get_params(child_oid, precision, scale)
-        child_id = OID_TYPE.get(child_oid, 0)
+        child_id = OID_TYPE[child_oid]
         children = _build_list(builder, child_id, width, prec, sc, is_signed, 0)
 
         if nested is not None:
@@ -168,12 +179,13 @@ cdef tuple create_type(
     return type_id, type_offset, children
 
 
-cdef bytearray create_schema(list columns):
+cdef memoryview create_schema(list columns):
     cdef object col
     cdef size_t fields_offset, schema_offset, type_offset, children
     cdef int type_id
     cdef list type_offsets = []
     cdef Builder builder = Builder()
+    _init_mapping()
 
     for col in columns:
         type_id, type_offset, children = create_type(builder, col.oid, col.precision, col.scale, col.nested)

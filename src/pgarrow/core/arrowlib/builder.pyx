@@ -9,7 +9,7 @@ from libc.stdint cimport (
     uint16_t,
     uint32_t,
 )
-from libc.stdlib cimport malloc, free, realloc
+from libc.stdlib cimport malloc, realloc
 from libc.string cimport memset, memcpy
 
 from pgarrow.core.arrowlib.flags cimport (
@@ -65,7 +65,6 @@ cdef class Builder:
 
     cdef void clear_current_vtable(self) except *:
         if self.current_vtable != NULL:
-            free(self.current_vtable)
             self.current_vtable = NULL
 
     cdef void assert_nested(self) except *:

@@ -33,4 +33,4 @@ cdef tuple create_type(
     object scale,
     object nested,
 )
-cdef bytearray create_schema(list columns)
+cdef memoryview create_schema(list columns)

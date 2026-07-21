@@ -87,6 +87,7 @@ cdef class PGExtractor:
         _init_io_functions()
 
     def __dealloc__(self) -> None:
+        _cleanup_io_functions()
         self._clear_buffers()
         if self.oids != NULL:
             free(self.oids)

@@ -1,4 +1,4 @@
 from pgarrow.core.extractor cimport PGExtractor
 
 
-cdef bytearray create_record_batch(PGExtractor pgcopy_extractor)
+cdef memoryview create_record_batch(PGExtractor pgcopy_extractor)

@@ -5,7 +5,7 @@ from pgarrow.core.extractor cimport PGExtractor
 from pgarrow.core.nested cimport NestedLevel
 
 
-cdef bytearray create_record_batch(PGExtractor pgcopy_extractor):
+cdef memoryview create_record_batch(PGExtractor pgcopy_extractor):
     cdef Builder builder = Builder()
     cdef size_t* null_counts = pgcopy_extractor.null_counts
     cdef size_t* offsets = pgcopy_extractor.offsets
