@@ -12,12 +12,16 @@ cdef class PGExtractor:
     cdef size_t batch_body_length
     cdef int32_t rows
     cdef int32_t batch_rows
-    cdef list oids
-    cdef list nesting
-    cdef list type_sizes
-    cdef list sizes
-    cdef list offsets
+    cdef int* oids
+    cdef int* nesting
+    cdef size_t* type_sizes
+    cdef size_t* sizes
+    cdef size_t* offsets
     cdef size_t* null_counts
+    cdef size_t sizes_capacity
+    cdef size_t offsets_capacity
+    cdef size_t sizes_count
+    cdef size_t offsets_count
     cdef unsigned char** validity_buffers
     cdef unsigned char** data_buffers
     cdef unsigned char** offset_buffers
@@ -37,6 +41,8 @@ cdef class PGExtractor:
     cdef void set_batch_rows(self, size_t rows_per_batch)
     cdef void close(self)
     cdef size_t _align_to_8(self, size_t offset)
+    cdef void _append_size(self, size_t value)
+    cdef void _append_offset(self, size_t value)
     cdef void _calc_metadata(self)
     cdef unsigned char* _build_body(self, size_t* body_size) except NULL
     cdef memoryview build_body(self)

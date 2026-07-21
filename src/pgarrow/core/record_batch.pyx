@@ -8,12 +8,12 @@ from pgarrow.core.nested cimport NestedLevel
 cdef bytearray create_record_batch(PGExtractor pgcopy_extractor):
     cdef Builder builder = Builder()
     cdef size_t* null_counts = pgcopy_extractor.null_counts
-    cdef list offsets = pgcopy_extractor.offsets
-    cdef list sizes = pgcopy_extractor.sizes
+    cdef size_t* offsets = pgcopy_extractor.offsets
+    cdef size_t* sizes = pgcopy_extractor.sizes
     cdef size_t body_length = pgcopy_extractor.batch_body_length
     cdef size_t batch_rows = <size_t>pgcopy_extractor.batch_rows
     cdef size_t columns = <size_t>pgcopy_extractor.columns
-    cdef size_t num_buffers = <size_t>len(offsets)
+    cdef size_t num_buffers = pgcopy_extractor.offsets_count
     cdef size_t nodes_vector, buffers_vector, record_batch_offset, null_val, size_val, offset_val
     cdef int col_idx, buffer_idx, level_idx, num_nodes = <int>columns
     cdef NestedLevel* lvl
