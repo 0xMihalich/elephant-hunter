@@ -5,6 +5,10 @@ from libc.stdlib cimport free, realloc
 from libc.string cimport memcpy
 
 
+cdef size_t LOCAL_STEP_SIZE = 512
+cdef size_t PYTHON_STEP_SIZE = 65536
+
+
 @final
 cdef class Reader:
     """High-performance data reader.
@@ -49,7 +53,7 @@ cdef class Reader:
         if self.buffer_len + additional_size > self.buffer_capacity:
             new_capacity = self.buffer_capacity * 2
             if new_capacity < self.buffer_len + additional_size:
-                new_capacity = self.buffer_len + additional_size + 4096
+                new_capacity = self.buffer_len + additional_size
             self.buffer = <unsigned char*>realloc(self.buffer, new_capacity)
             if self.buffer == NULL:
                 raise MemoryError("Failed to reallocate UniversalReader buffer.")
@@ -67,16 +71,15 @@ cdef class Reader:
         cdef bytes py_data
         cdef const unsigned char* c_bytes_ptr
         cdef size_t nread
-        cdef size_t CHUNK_SIZE_4K = 4096 
 
         if self._mode == MODE_FOPEN:
-            self._ensure_capacity(CHUNK_SIZE_4K)
+            self._ensure_capacity(LOCAL_STEP_SIZE)
             with nogil:
-                nread = fread(self.buffer + self.buffer_len, 1, CHUNK_SIZE_4K, self._file)
-            if nread == 0:
-                return False
-            self.buffer_len += nread
-            return True
+                nread = fread(self.buffer + self.buffer_len, 1, LOCAL_STEP_SIZE, self._file)
+                if nread == 0:
+                    return False
+                self.buffer_len += nread
+                return True
         elif self._mode == MODE_COPY:
             try:
                 chunk = next(self._iterator)
@@ -91,7 +94,7 @@ cdef class Reader:
             except StopIteration:
                 return False
         elif self._mode == MODE_PYTHON_FILE:
-            py_data = self._py_source.read(CHUNK_SIZE_4K)
+            py_data = self._py_source.read(PYTHON_STEP_SIZE)
             chunk_size = len(py_data)
             if chunk_size == 0:
                 return False

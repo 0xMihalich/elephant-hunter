@@ -26,6 +26,7 @@ cdef int[4096] INTERNAL_TYPE
 
 cdef void _init_mapping():
     cdef int i
+
     for i in range(MAX_OID):
         OID_TYPE[i] = 0
         INTERNAL_TYPE[i] = 0

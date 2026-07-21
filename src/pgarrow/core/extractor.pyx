@@ -9,7 +9,7 @@ from pgarrow.core.mapping cimport item_size, _cleanup_io_functions, _init_io_fun
 from pgarrow.core.pgcodecs.io cimport read_int16, read_int32, write_int32
 from pgarrow.core.nested cimport NestedLevel, NestedColumn
 from pgarrow.core.reader cimport Reader
-from pgarrow.core.utils cimport VARIABLE_STEP_SIZE, ensure_buffer_capacity, set_validity_bit
+from pgarrow.core.utils cimport ensure_buffer_capacity, set_validity_bit
 
 
 cdef bytes HEADER = b"PGCOPY\n\xff\r\n\x00"
@@ -24,7 +24,7 @@ cdef class PGExtractor:
         cdef object _path
         cdef bytes header
         cdef int idx
-        cdef NestedColumn* nested_columns = <NestedColumn*>malloc(self.columns * sizeof(NestedColumn))
+        cdef NestedColumn* nested_columns
         cdef unsigned char[19] header_buf
         cdef unsigned char* ptr = header_buf
 
@@ -51,6 +51,7 @@ cdef class PGExtractor:
             self._reader.close()
             raise AssertionError("Columns not match!")
 
+        nested_columns = <NestedColumn*>malloc(self.columns * sizeof(NestedColumn))
         self.rows_per_batch = rows_per_batch
         self.batch_body_length = 0
         self.rows = 0
@@ -166,9 +167,9 @@ cdef class PGExtractor:
             fixed_size = item_size(self.oids[col_idx])
 
             if fixed_size == 0:
-                self.data_buffers[col_idx] = <unsigned char*>malloc(VARIABLE_STEP_SIZE)
+                self.data_capacities[col_idx] = self.rows_per_batch * 50
+                self.data_buffers[col_idx] = <unsigned char*>malloc(self.data_capacities[col_idx])
                 self.data_sizes[col_idx] = 0
-                self.data_capacities[col_idx] = VARIABLE_STEP_SIZE
                 self.offset_buffers[col_idx] = <unsigned char*>malloc(offset_buffer_size)
                 self.offset_sizes[col_idx] = offset_buffer_size
                 ptr = self.offset_buffers[col_idx]
@@ -220,6 +221,7 @@ cdef class PGExtractor:
             int row_idx = 0
             int32_t length
             unsigned char* pgcopy_buffer
+            unsigned char* pgcopy_start
             unsigned char* arrow_ptr
             unsigned char* offset_ptr
             size_t fixed_size
@@ -247,6 +249,7 @@ cdef class PGExtractor:
 
                 pgcopy_buffer = <unsigned char*>malloc(length)
                 self._reader.read(pgcopy_buffer, <size_t>length)
+                pgcopy_start = pgcopy_buffer
 
                 if fixed_size == 0:
                     start_pos = self.data_sizes[col_idx]
@@ -260,12 +263,13 @@ cdef class PGExtractor:
 
                 convert_by_oid(
                     self.oids[col_idx],
-                    &pgcopy_buffer,
+                    <const unsigned char**>&pgcopy_buffer,
                     &arrow_ptr,
                     length,
                     self._nested_collector,
                     col_idx,
                 )
+                free(pgcopy_start)
 
                 if fixed_size == 0:
                     self.data_sizes[col_idx] = arrow_ptr - self.data_buffers[col_idx]

@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools", "wheel", "cython>=0.29.33"]
+requires = ["setuptools", "wheel", "Cython>=3.0.10"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pgarrow"
-version = "0.1.1"
+version = "0.1.2"
 requires-python = ">=3.10"
 
 [tool.setuptools]

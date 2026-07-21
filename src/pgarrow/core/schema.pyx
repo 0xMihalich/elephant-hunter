@@ -185,6 +185,7 @@ cdef memoryview create_schema(list columns):
     cdef int type_id
     cdef list type_offsets = []
     cdef Builder builder = Builder()
+
     _init_mapping()
 
     for col in columns:
