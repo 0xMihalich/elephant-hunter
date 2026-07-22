@@ -1,4 +1,5 @@
 from elephant_hunter import ElephantHunter, PGColumn, Oid
+from time import time
 
 
 columns = [
@@ -10,7 +11,7 @@ columns = [
 ]
 pgcopy = "examples/dump.pgcopy"
 hunter = ElephantHunter(columns, pgcopy, rows_per_batch=8192)
+start = time()
 hunter.write("examples/dump.arrow")
-print("Columns:", hunter.num_columns)
-print("Total rows:", hunter.total_rows)
-print("Finished:", hunter.is_finished)
+print(hunter)
+print("Total seconds:", time() - start)

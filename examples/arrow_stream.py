@@ -14,7 +14,4 @@ hunter = ElephantHunter(columns, pgcopy, rows_per_batch=8192)
 for batch in hunter.stream():
     print(bytes(batch))
 
-print("Columns:", hunter.num_columns)
-print("Total rows:", hunter.total_rows)
-print("Finished:", hunter.is_finished)
 print(hunter)

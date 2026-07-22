@@ -1,4 +1,4 @@
-# elephant-hunter - PostgreSQL COPY TO BINARY to Apache Arrow IPC
+# ElephantHunter PostgreSQL COPY TO BINARY -> Apache Arrow IPC
 
 ## Описание
 
@@ -38,7 +38,7 @@ hunter = ElephantHunter(columns, pgcopy, rows_per_batch=8192)
 
 # Генерация Apache Arrow Stream (байты)
 for batch in hunter.stream():
-    # batch - это bytearray или memoryview
+    # batch - это memoryview
     # можно сразу писать в файл или отправлять по сети
     pass
 
@@ -46,9 +46,7 @@ for batch in hunter.stream():
 hunter.write("data.arrow")
 
 # Информация
-print("Columns:", hunter.num_columns)
-print("Total rows:", hunter.total_rows)
-print("Finished:", hunter.is_finished)
+print(hunter)
 ```
 
 ## Поддерживаемые типы
