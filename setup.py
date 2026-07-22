@@ -153,8 +153,8 @@ cython_directives = {
 }
 extensions = [
     Extension(
-        "pgarrow.convertor",
-        ["src/pgarrow/convertor.pyx"],
+        "elephant_hunter.convertor",
+        ["src/elephant_hunter/convertor.pyx"],
         extra_compile_args=get_compile_args(),
         extra_link_args=get_link_args(),
     ),
@@ -176,8 +176,8 @@ for module in [
     "utils",
 ]:
     ext = Extension(
-        f"pgarrow.core.{module}",
-        [f"src/pgarrow/core/{module}".replace(".", "/") + ".pyx"],
+        f"elephant_hunter.core.{module}",
+        [f"src/elephant_hunter/core/{module}".replace(".", "/") + ".pyx"],
         extra_compile_args=get_compile_args(),
         extra_link_args=get_link_args(),
     )
@@ -201,8 +201,11 @@ for module in [
     "vectors",
 ]:
     ext = Extension(
-        f"pgarrow.core.pgcodecs.{module}",
-        [f"src/pgarrow/core/pgcodecs/{module}".replace(".", "/") + ".pyx"],
+        f"elephant_hunter.core.pgcodecs.{module}",
+        [
+            f"src/elephant_hunter/core/pgcodecs/{module}"
+            .replace(".", "/") + ".pyx"
+        ],
         extra_compile_args=get_compile_args(),
         extra_link_args=get_link_args(),
     )
@@ -210,17 +213,17 @@ for module in [
 
 
 setup(
-    name="pgarrow",
-    version="0.1.2",
+    name="elephant-hunter",
+    version="0.2.0",
     package_dir={"": "src"},
     packages=[
-        "pgarrow",
-        "pgarrow.core",
-        "pgarrow.core.arrowlib",
-        "pgarrow.core.pgcodecs",
+        "elephant_hunter",
+        "elephant_hunter.core",
+        "elephant_hunter.core.arrowlib",
+        "elephant_hunter.core.pgcodecs",
     ],
     package_data={
-        "pgarrow": [
+        "elephant_hunter": [
             "core/*.pxd",
             "core/arrowlib/*.pxd",
             "core/pgcodecs/*.pxd",

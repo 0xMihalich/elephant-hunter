@@ -2,10 +2,10 @@ include CHANGELOG.md
 include README.md
 include LICENSE
 
-recursive-include src/pgarrow *.pyi
-recursive-include src/pgarrow *.pyd
+recursive-include src/elephant_hunter *.pyi
+recursive-include src/elephant_hunter *.pyd
 
-recursive-exclude src/pgarrow *.c
-recursive-exclude src/pgarrow *.cpp
-recursive-exclude src/pgarrow *.pxd
-recursive-exclude src/pgarrow *.pyx
+recursive-exclude src/elephant_hunter *.c
+recursive-exclude src/elephant_hunter *.cpp
+recursive-exclude src/elephant_hunter *.pxd
+recursive-exclude src/elephant_hunter *.pyx

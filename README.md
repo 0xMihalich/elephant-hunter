@@ -1,8 +1,8 @@
-# pgarrow - PostgreSQL COPY TO BINARY to Apache Arrow IPC
+# elephant-hunter - PostgreSQL COPY TO BINARY to Apache Arrow IPC
 
 ## Описание
 
-`pgarrow` - это высокопроизводительный конвертер из бинарного формата PostgreSQL (`COPY TO BINARY`) в Apache Arrow IPC Stream.
+`elephant-hunter` - это высокопроизводительный конвертер из бинарного формата PostgreSQL (`COPY TO BINARY`) в Apache Arrow IPC Stream.
 
 Реализован на Cython с ручным управлением памятью и работой без GIL, что обеспечивает скорость, близкую к нативным C/C++ решениям.
 
@@ -17,13 +17,13 @@ pip install .
 Из репозитория
 
 ```bash
-pip install git+https://adm-dwh-git.dns-shop.ru/de_dune/pgarrow.git
+pip install git+https://adm-dwh-git.dns-shop.ru/de_dune/elephant_hunter.git
 ```
 
 ## Использование
 
 ```python
-from pgarrow import PGArrow, PGColumn, Oid
+from elephant_hunter import ElephantHunter, PGColumn, Oid
 
 columns = [
     PGColumn("id", Oid.INT4),
@@ -34,21 +34,21 @@ columns = [
 
 pgcopy = "dumps/data.pgcopy"
 
-pgarrow = PGArrow(columns, pgcopy, rows_per_batch=8192)
+hunter = ElephantHunter(columns, pgcopy, rows_per_batch=8192)
 
 # Генерация Apache Arrow Stream (байты)
-for batch in pgarrow.stream():
+for batch in hunter.stream():
     # batch - это bytearray или memoryview
     # можно сразу писать в файл или отправлять по сети
     pass
 
 # Запись в файл
-pgarrow.write("data.arrow")
+hunter.write("data.arrow")
 
 # Информация
-print("Columns:", pgarrow.num_columns)
-print("Total rows:", pgarrow.total_rows)
-print("Finished:", pgarrow.is_finished)
+print("Columns:", hunter.num_columns)
+print("Total rows:", hunter.total_rows)
+print("Finished:", hunter.is_finished)
 ```
 
 ## Поддерживаемые типы
@@ -114,12 +114,12 @@ PGColumn(
 )
 ```
 
-### `PGArrow`
+### `ElephantHunter`
 
 Основной класс для конвертации.
 
 ```python
-PGArrow(
+ElephantHunter(
     columns: list[PGColumn],
     pgcopy: str | Path | BufferedReader,
     rows_per_batch: int = 8192,  # количество строк в батче
@@ -149,6 +149,6 @@ PGArrow(
 
 ## Зависимости
 
-- Python 3.8+
+- Python 3.10+
 - Cython (для сборки)
 - libc (стандартная C библиотека)

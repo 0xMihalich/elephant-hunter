@@ -1,4 +1,4 @@
-from pgarrow import PGArrow, PGColumn, Oid
+from elephant_hunter import ElephantHunter, PGColumn, Oid
 
 
 columns = [
@@ -9,11 +9,12 @@ columns = [
     PGColumn("value", Oid.INT4),
 ]
 pgcopy = "examples/dump.pgcopy"
-pgarrow = PGArrow(columns, pgcopy, rows_per_batch=8192)
+hunter = ElephantHunter(columns, pgcopy, rows_per_batch=8192)
 
-for batch in pgarrow.stream():
+for batch in hunter.stream():
     print(bytes(batch))
 
-print("Columns:", pgarrow.num_columns)
-print("Total rows:", pgarrow.total_rows)
-print("Finished:", pgarrow.is_finished)
+print("Columns:", hunter.num_columns)
+print("Total rows:", hunter.total_rows)
+print("Finished:", hunter.is_finished)
+print(hunter)
