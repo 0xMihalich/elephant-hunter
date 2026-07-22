@@ -92,9 +92,9 @@ columns = [
 |----------|-----|----------|
 | `name` | `str` | Имя колонки |
 | `oid` | `int` | OID типа из PostgreSQL |
-| `precision` | `int | None` | Для NUMERIC (по умолчанию 38) |
-| `scale` | `int | None` | Для NUMERIC (по умолчанию 0) |
-| `nested` | `int | None` | Количество уровней вложенности для массивов |
+| `precision` | `int \ None` | Для NUMERIC (по умолчанию 38) |
+| `scale` | `int \ None` | Для NUMERIC (по умолчанию 0) |
+| `nested` | `int \ None` | Количество уровней вложенности для массивов |
 
 ## Классы
 
