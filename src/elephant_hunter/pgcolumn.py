@@ -1,11 +1,12 @@
-from typing import NamedTuple
+from dataclasses import dataclass
 
 
-class PGColumn(NamedTuple):
+@dataclass
+class PGColumn:
     """PostgreSQL column metadata."""
 
     name: str
     oid: int
-    precision: int | None = None
-    scale: int | None = None
-    nested: int | None = None
+    precision: int = 0
+    scale: int = 0
+    nested: int = 0

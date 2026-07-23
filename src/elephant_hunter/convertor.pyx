@@ -35,15 +35,13 @@ cdef class ElephantHunter:
                 "Columns must be list of PGColumn.",
             )
 
-        self.__validate_path(pgcopy)
-
         if isinstance(pgcopy, Path):
             pgcopy = str(pgcopy)
 
         self.columns = columns
         self.pgcopy = pgcopy
         self._oids = [column.oid for column in self.columns]
-        self._nesting = [column.nested or 0 for column in self.columns]
+        self._nesting = [column.nested for column in self.columns]
         self._rows_per_batch = rows_per_batch
         self._total_bytes = 0
         self._extractor = PGExtractor(
@@ -54,21 +52,15 @@ cdef class ElephantHunter:
         )
 
     def __repr__(self) -> str:
+        cdef str object_info = str(self.pgcopy).strip("<> ")
 
-        return f"""ElephantHunter <{self.pgcopy}>
+        return f"""ElephantHunter>
+Data Source: <{object_info}>
 Columns: {self.num_columns:,}
 Rows: {self.total_rows:,}
 Record Batches: {self.total_batches:,}
 Rows per Batch: {self.rows_per_batch:,}
 Arrow Stream Size: {self.total_size}"""
-
-    cpdef void __validate_path(self, object path) except *:
-        """Validate path object."""
-
-        if not isinstance(path, (BufferedReader, Path, str)):
-            raise ElephantHunterValueError(
-                "PGCopy must be fileobject or path.",
-            )
 
     cdef memoryview __calc_size(self, memoryview chunk):
         """Calc total_bytes."""
@@ -125,7 +117,7 @@ Arrow Stream Size: {self.total_size}"""
     def total_size(self) -> str:
         cdef size_t bytes_per_row = self._total_bytes / self.total_rows if self.total_rows > 0 else 0
         cdef str string_size = self.__string_size(self._total_bytes)
-        return f"{string_size} (~{bytes_per_row:.1f} bytes/row)"
+        return f"{string_size} ({self._total_bytes} bytes, ~{bytes_per_row:.2f} bytes/row)"
 
     cpdef void close(self):
 

@@ -1,4 +1,6 @@
 from cython cimport boundscheck, final, wraparound
+from cpython.memoryview cimport PyMemoryView_GET_BUFFER
+from cpython.buffer cimport Py_buffer
 from cpython.bytes cimport PyBytes_AsString, PyBytes_Check
 from libc.stdio cimport fclose, fopen, fread
 from libc.stdlib cimport free, realloc
@@ -19,7 +21,7 @@ cdef class Reader:
 
         self._file = NULL
         self._py_source = None
-        self._iterator = None
+        self._copy = None
         self.closed = False
         self.total_read = 0
         self.buffer = NULL
@@ -30,9 +32,8 @@ cdef class Reader:
             if self._file == NULL:
                 raise FileNotFoundError(f"File {source} not found.")
             self._mode = MODE_FOPEN
-        elif hasattr(source, "__enter__") and not hasattr(source, "read"):
-            self._py_source = source
-            self._iterator = iter(source.__enter__())
+        elif hasattr(source, "_read_gen"):
+            self._copy = source
             self._mode = MODE_COPY
         elif hasattr(source, "read"):
             self._py_source = source
@@ -45,7 +46,7 @@ cdef class Reader:
 
         self.close()
 
-    cdef size_t _ensure_capacity(self, size_t additional_size) except 0:
+    cdef size_t _ensure_capacity(self, size_t additional_size) noexcept nogil:
         """Ensure internal buffer has enough capacity."""
 
         cdef size_t new_capacity
@@ -55,8 +56,6 @@ cdef class Reader:
             if new_capacity < self.buffer_len + additional_size:
                 new_capacity = self.buffer_len + additional_size
             self.buffer = <unsigned char*>realloc(self.buffer, new_capacity)
-            if self.buffer == NULL:
-                raise MemoryError("Failed to reallocate UniversalReader buffer.")
             self.buffer_capacity = new_capacity
         return self.buffer_capacity
 
@@ -65,49 +64,47 @@ cdef class Reader:
     cdef bint _fetch_next_chunk(self) except False:
         """Fetch next chunk of data from source into internal buffer."""
 
-        cdef object chunk
-        cdef unsigned char[:] chunk_view
-        cdef size_t chunk_size
         cdef bytes py_data
+        cdef memoryview chunk
+        cdef Py_buffer* buf
         cdef const unsigned char* c_bytes_ptr
-        cdef size_t nread
+        cdef size_t chunk_size
 
         if self._mode == MODE_FOPEN:
             self._ensure_capacity(LOCAL_STEP_SIZE)
             with nogil:
-                nread = fread(self.buffer + self.buffer_len, 1, LOCAL_STEP_SIZE, self._file)
-                if nread == 0:
-                    return False
-                self.buffer_len += nread
-                return True
+                chunk_size = fread(self.buffer + self.buffer_len, 1, LOCAL_STEP_SIZE, self._file)
         elif self._mode == MODE_COPY:
-            try:
-                chunk = next(self._iterator)
-                chunk_view = chunk
-                chunk_size = <size_t>chunk_view.shape[0]
-                if chunk_size == 0:
-                    return False
-                self._ensure_capacity(chunk_size)
-                memcpy(self.buffer + self.buffer_len, &chunk_view[0], chunk_size)
-                self.buffer_len += chunk_size
-                return True
-            except StopIteration:
-                return False
+            chunk = self._copy.read()
+            chunk_size = <size_t>chunk.nbytes
         elif self._mode == MODE_PYTHON_FILE:
             py_data = self._py_source.read(PYTHON_STEP_SIZE)
-            chunk_size = len(py_data)
-            if chunk_size == 0:
-                return False
+            chunk_size = <size_t>len(py_data)
+
+        if chunk_size == 0:
+            if self._mode == MODE_COPY:
+                self._copy.finish(0)
+            return False
+
+        if self._mode != MODE_FOPEN:
             self._ensure_capacity(chunk_size)
+
+        if self._mode == MODE_COPY:
+            buf = PyMemoryView_GET_BUFFER(chunk)
+            c_bytes_ptr = <const unsigned char*>buf.buf
+        elif self._mode == MODE_PYTHON_FILE:
             c_bytes_ptr = <const unsigned char*>PyBytes_AsString(py_data)
-            memcpy(self.buffer + self.buffer_len, c_bytes_ptr, chunk_size)
+
+        with nogil:
+            if self._mode != MODE_FOPEN:
+                memcpy(self.buffer + self.buffer_len, c_bytes_ptr, chunk_size)
+
             self.buffer_len += chunk_size
             return True
-        return False
 
     @boundscheck(False)
     @wraparound(False)
-    cdef size_t read(self, unsigned char* out_ptr, size_t size) nogil:
+    cdef size_t read(self, unsigned char* out_ptr, size_t size) noexcept nogil:
         """Read data directly into the provided out_ptr in NOGIL mode."""
 
         cdef size_t bytes_to_copy, bytes_to_header
@@ -146,8 +143,7 @@ cdef class Reader:
                     self._file = NULL
             elif self._mode == MODE_COPY:
                 with gil:
-                    if self._py_source is not None:
-                        self._py_source.__exit__(None, None, None)
+                    self._copy.finish(0)
             self.closed = True
             if self.buffer != NULL:
                 free(self.buffer)
