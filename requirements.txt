@@ -1,0 +1,2 @@
+psycopg==3.3.4
+zstandard==0.25.0

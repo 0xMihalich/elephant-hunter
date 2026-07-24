@@ -166,6 +166,7 @@ for module in [
     "arrowlib.codecs",
     "arrowlib.flags",
     "arrowlib.table",
+    "compress.zstd",
     "extractor",
     "mapping",
     "message",
@@ -214,18 +215,20 @@ for module in [
 
 setup(
     name="elephant-hunter",
-    version="0.2.1",
+    version="0.2.2",
     package_dir={"": "src"},
     packages=[
         "elephant_hunter",
         "elephant_hunter.core",
         "elephant_hunter.core.arrowlib",
+        "elephant_hunter.core.compress",
         "elephant_hunter.core.pgcodecs",
     ],
     package_data={
         "elephant_hunter": [
             "core/*.pxd",
             "core/arrowlib/*.pxd",
+            "core/compress/*.pxd",
             "core/pgcodecs/*.pxd",
         ]
     },

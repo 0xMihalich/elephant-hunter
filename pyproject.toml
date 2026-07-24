@@ -4,8 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "elephant-hunter"
-version = "0.2.1"
+version = "0.2.2"
 requires-python = ">=3.10"
+dependencies = [
+    "psycopg==3.3.4",
+    "zstandard==0.25.0",
+]
 
 [tool.setuptools]
 packages = {find = {where = ["src"]}}

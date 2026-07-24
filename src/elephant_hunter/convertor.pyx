@@ -2,10 +2,11 @@ from collections.abc import Generator
 from io import BufferedReader
 from pathlib import Path
 
+from elephant_hunter.column import PGColumn
 from elephant_hunter.errors import ElephantHunterError, ElephantHunterValueError
-from elephant_hunter.pgcolumn import PGColumn
 
 from elephant_hunter.core.extractor cimport PGExtractor
+from elephant_hunter.core.compress.zstd cimport ZSTDCompressor
 from elephant_hunter.core.message cimport eof_message
 from elephant_hunter.core.record_batch cimport create_record_batch
 from elephant_hunter.core.schema cimport create_schema
@@ -14,19 +15,23 @@ from elephant_hunter.core.schema cimport create_schema
 cdef class ElephantHunter:
     """Convert pgcopy dump to arrow stream."""
 
-    cdef public list columns
-    cdef public object pgcopy
-    cdef PGExtractor _extractor
-    cdef list _oids
-    cdef list _nesting
-    cdef int _rows_per_batch
-    cdef size_t _total_bytes
+    cdef:
+        public list columns
+        public object pgcopy
+        PGExtractor _extractor
+        ZSTDCompressor _zstd
+        list _oids
+        list _nesting
+        int _rows_per_batch
+        size_t _total_bytes
+        size_t _compressed_bytes
 
     def __init__(
         self,
         columns: list[PGColumn],
         pgcopy: BufferedReader | Path | str,
         rows_per_batch: int = 8192,
+        zstd_level: int = 3,
     ) -> None:
         """Class initialization."""
 
@@ -44,15 +49,21 @@ cdef class ElephantHunter:
         self._nesting = [column.nested for column in self.columns]
         self._rows_per_batch = rows_per_batch
         self._total_bytes = 0
+        self._compressed_bytes = 0
         self._extractor = PGExtractor(
             self.pgcopy,
             self._oids,
             self._nesting,
             self._rows_per_batch,
         )
+        self._zstd = ZSTDCompressor(zstd_level)
 
     def __repr__(self) -> str:
         cdef str object_info = str(self.pgcopy).strip("<> ")
+        cdef str compressed_size = ""
+
+        if self._compressed_bytes:
+            compressed_size = f"\nCompressed Size: {self.compressed_size}"
 
         return f"""ElephantHunter>
 Data Source: <{object_info}>
@@ -60,12 +71,18 @@ Columns: {self.num_columns:,}
 Rows: {self.total_rows:,}
 Record Batches: {self.total_batches:,}
 Rows per Batch: {self.rows_per_batch:,}
-Arrow Stream Size: {self.total_size}"""
+Arrow Stream Size: {self.total_size}{compressed_size}"""
 
     cdef memoryview __calc_size(self, memoryview chunk):
         """Calc total_bytes."""
 
         self._total_bytes += chunk.nbytes
+        return chunk
+
+    cdef memoryview __calc_compressed_size(self, memoryview chunk):
+        """Calc total_bytes."""
+
+        self._compressed_bytes += chunk.nbytes
         return chunk
 
     cdef str __string_size(self, size_t size):
@@ -117,7 +134,13 @@ Arrow Stream Size: {self.total_size}"""
     def total_size(self) -> str:
         cdef size_t bytes_per_row = self._total_bytes / self.total_rows if self.total_rows > 0 else 0
         cdef str string_size = self.__string_size(self._total_bytes)
-        return f"{string_size} ({self._total_bytes} bytes, ~{bytes_per_row:.2f} bytes/row)"
+        return f"{string_size} ({self._total_bytes:,} bytes, ~{bytes_per_row:.2f} bytes/row)"
+
+
+    @property
+    def compressed_size(self) -> str:
+        cdef str string_size = self.__string_size(self._compressed_bytes)
+        return f"{string_size} ({self._compressed_bytes:,} bytes)"
 
     cpdef void close(self):
 
@@ -140,8 +163,16 @@ Arrow Stream Size: {self.total_size}"""
         yield self.__calc_size(eof_message())
         self.close()
 
-    cpdef void write(self, object path):
+    def zstd_stream(self) -> Generator[memoryview, None, None]:
+        """Generate zstd compressed Apache Arrow Stream."""
+
+        for chunk in self._zstd.send_chunks(self.stream()):
+            yield self.__calc_compressed_size(chunk)
+
+    cpdef void write(self, object path, bint compressed = False):
         """Write Arrow Stream to file or fileobj."""
+
+        cdef object generator
 
         if hasattr(path, "write"):
             if not path.writable:
@@ -152,5 +183,10 @@ Arrow Stream Size: {self.total_size}"""
         else:
             raise ElephantHunterValueError("Path must be fileobj or path.")
 
-        for batch in self.stream():
+        if compressed:
+            generator = self.zstd_stream()
+        else:
+            generator = self.stream()
+
+        for batch in generator:
             fileobj.write(batch)

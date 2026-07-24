@@ -1,5 +1,20 @@
 # Version History
 
+## 0.2.2
+
+* Refactor `__init__`.py
+* Add error class ElephantHunterAttributeError
+* Add dataclass CustomColumn
+* Add dependencies psycopg==3.3.4
+* Add dependencies zstandard==0.25.0
+* Add requirements.txt
+* Add class ElephantConnect
+* Add class ZSTDCompressor
+* Add method ElephantHunter.zstd_stream()
+* Add bool parameter compressed into method ElephantHunter.write(). Default is False
+* Add int parameter zstd_level into method ElephantHunter.`__init__`(). Default is 3
+* Change method ElephantHunter.`__repr__`()
+
 ## 0.2.1
 
 * Change PGColumn class NamedTuple -> dataclass

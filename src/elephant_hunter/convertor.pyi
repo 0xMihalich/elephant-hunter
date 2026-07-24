@@ -2,7 +2,7 @@ from collections.abc import Generator
 from io import BufferedReader, BufferedWriter
 from pathlib import Path
 
-from elephant_hunter.pgcolumn import PGColumn
+from elephant_hunter.column import PGColumn
 
 
 class ElephantHunter:
@@ -16,6 +16,7 @@ class ElephantHunter:
         columns: list[PGColumn],
         pgcopy: BufferedReader | Path | str,
         rows_per_batch: int = 8192,
+        zstd_level: int = 3,
     ) -> None:
         """Class initialization."""
 
@@ -45,10 +46,20 @@ class ElephantHunter:
     @property
     def total_size(self) -> str: ...
 
+    @property
+    def compressed_size(self) -> str: ...
+
     def close(self): ...
 
     def stream(self) -> Generator[memoryview, None, None]:
         """Generate Apache Arrow Stream."""
 
-    def write(self, path: BufferedWriter | Path | str):
+    def zstd_stream(self) -> Generator[memoryview, None, None]:
+        """Generate zstd compressed Apache Arrow Stream."""
+
+    def write(
+        self,
+        path: BufferedWriter | Path | str,
+        compressed: bool = False,
+    ):
         """Write Arrow Stream to file or fileobj."""

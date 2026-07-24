@@ -4,6 +4,7 @@ include LICENSE
 
 recursive-include src/elephant_hunter *.pyi
 recursive-include src/elephant_hunter *.pyd
+recursive-include src/elephant_hunter *.sql
 
 recursive-exclude src/elephant_hunter *.c
 recursive-exclude src/elephant_hunter *.cpp

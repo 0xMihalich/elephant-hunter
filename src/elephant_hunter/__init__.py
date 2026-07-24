@@ -1,15 +1,19 @@
 """PGCopy to Apache Arrow IPC dump convertor."""
 
-from . import __version__, errors, oid as Oid
+from . import errors as Error, oid as Oid, version
+from .column import CustomPGColumn, PGColumn
+from .connector import ElephantConnect, PGConnector
 from .convertor import ElephantHunter
-from .pgcolumn import PGColumn
 
 
 __all__ = (
-    "Oid",
+    "CustomPGColumn",
+    "Error",
+    "ElephantConnect",
     "ElephantHunter",
+    "Oid",
     "PGColumn",
-    "__version__",
-    "errors",
+    "PGConnector",
 )
 __author__ = "0xMihalich"
+__version__ = version.__version__
