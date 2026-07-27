@@ -1,2 +1,4 @@
+pglast==8.4
 psycopg==3.3.4
+urllib3==2.7.0
 zstandard==0.25.0

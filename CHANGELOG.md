@@ -1,5 +1,17 @@
 # Version History
 
+## 0.2.3
+
+* Add dependencies pglast==8.4
+* Add dependencies urllib3==2.7.0
+* Add multiquery support
+* Add method ElephantConnect.to_clickhouse()
+* Rename connector.py -> connect.py
+* Rename PGConnector -> Connector
+* Rename ElephantConnect._connect -> ElephantConnect._connection
+* Fix timestamp schema unit
+* Update README.md
+
 ## 0.2.2
 
 * Refactor `__init__`.py

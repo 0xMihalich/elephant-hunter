@@ -1,5 +1,7 @@
 from collections.abc import Generator
 from io import BufferedReader, BufferedWriter
+from types import TracebackType
+
 from pathlib import Path
 
 from elephant_hunter.column import PGColumn
@@ -19,6 +21,15 @@ class ElephantHunter:
         zstd_level: int = 3,
     ) -> None:
         """Class initialization."""
+
+    def __enter__(self) -> "ElephantHunter": ...
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None: ...
 
     def __repr__(self) -> str: ...
 

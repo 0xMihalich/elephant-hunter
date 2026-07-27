@@ -61,9 +61,9 @@ print(hunter)
 | `TEXT`, `VARCHAR`, `BPCHAR`, `CHAR` | Utf8 |
 | `BYTEA` | Binary |
 | `DATE` | Date32[`day`] |
-| `TIME`, `TIMETZ` | Time32[`ms`] |
-| `TIMESTAMP` | Timestamp[`ms`] |
-| `TIMESTAMPTZ` | Timestamp[`ms`, tz=UTC] |
+| `TIME`, `TIMETZ` | Time32[`us`] |
+| `TIMESTAMP` | Timestamp[`us`] |
+| `TIMESTAMPTZ` | Timestamp[`us`, tz=UTC] |
 | `INTERVAL` | Interval[`month_day_nano`] |
 | `UUID` | FixedSizeBinary[`16`] |
 | `JSON`, `JSONB` | Utf8 |

@@ -62,10 +62,10 @@ cdef size_t _build_type(
     elif type_id is Type.Interval:
         builder.prepend_int16_slot(0, 2, 0)
     elif type_id is Type.Time:
-        builder.prepend_int16_slot(0, 1, 1)
+        builder.prepend_int16_slot(0, 2, 1)
         builder.prepend_int32_slot(1, width, 32)
     elif type_id is Type.Timestamp:
-        builder.prepend_int16_slot(0, 1, 0)
+        builder.prepend_int16_slot(0, 2, 0)
         if is_signed:
             builder.prepend_uoffset_relative_slot(1, timezone, 0)
 

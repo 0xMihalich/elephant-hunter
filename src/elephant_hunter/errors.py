@@ -8,3 +8,7 @@ class ElephantHunterValueError(ElephantHunterError, ValueError):
 
 class ElephantHunterAttributeError(ElephantHunterError, AttributeError):
     """elephant-hunter attribute error."""
+
+
+class ElephantHunterClickhouseError(ElephantHunterError, ConnectionAbortedError):  # noqa: E501
+    """elephant-hunter clickhouse connection error."""

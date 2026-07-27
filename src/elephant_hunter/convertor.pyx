@@ -1,6 +1,7 @@
 from collections.abc import Generator
 from io import BufferedReader
 from pathlib import Path
+from types import TracebackType
 
 from elephant_hunter.column import PGColumn
 from elephant_hunter.errors import ElephantHunterError, ElephantHunterValueError
@@ -57,6 +58,18 @@ cdef class ElephantHunter:
             self._rows_per_batch,
         )
         self._zstd = ZSTDCompressor(zstd_level)
+
+    def __enter__(self) -> "ElephantHunter":
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> None:
+        _ = exc_type, exc_val, exc_tb
+        self.close()
 
     def __repr__(self) -> str:
         cdef str object_info = str(self.pgcopy).strip("<> ")
