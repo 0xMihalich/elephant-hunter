@@ -1,5 +1,18 @@
 # Version History
 
+## 0.2.4
+
+* Add dependencies pyarrow==25.0.1
+* Add Flight mode
+* Add Enum ElephantClickhouseMode
+* Add Cython code for send Arrow Stream into Clickhouse table
+* Add auto select best available Clickhouse port (9090, 8443, 8123, 443)
+* Add optional argument clickhouse into method ElephantConnect.`__init__`()
+* Add more examples
+* Change method ElephantConnect.to_clickhouse()
+* Fix & Refactor method ElephantHunter.__string_size()
+* Update README.md
+
 ## 0.2.3
 
 * Add dependencies pglast==8.4

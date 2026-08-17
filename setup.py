@@ -153,6 +153,12 @@ cython_directives = {
 }
 extensions = [
     Extension(
+        "elephant_hunter.clickhouse",
+        ["src/elephant_hunter/clickhouse.pyx"],
+        extra_compile_args=get_compile_args(),
+        extra_link_args=get_link_args(),
+    ),
+    Extension(
         "elephant_hunter.convertor",
         ["src/elephant_hunter/convertor.pyx"],
         extra_compile_args=get_compile_args(),
@@ -215,7 +221,7 @@ for module in [
 
 setup(
     name="elephant-hunter",
-    version="0.2.3",
+    version="0.2.4",
     package_dir={"": "src"},
     packages=[
         "elephant_hunter",

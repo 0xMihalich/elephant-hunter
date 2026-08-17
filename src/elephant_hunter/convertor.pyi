@@ -60,6 +60,9 @@ class ElephantHunter:
     @property
     def compressed_size(self) -> str: ...
 
+    @property
+    def closed(self) -> bool: ...
+
     def close(self): ...
 
     def stream(self) -> Generator[memoryview, None, None]:
@@ -67,6 +70,9 @@ class ElephantHunter:
 
     def zstd_stream(self) -> Generator[memoryview, None, None]:
         """Generate zstd compressed Apache Arrow Stream."""
+
+    def read(self, size: int) -> bytes:
+        """Read up to size bytes from Arrow stream."""
 
     def write(
         self,

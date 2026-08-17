@@ -1,30 +1,43 @@
 from pathlib import Path
 from types import TracebackType
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 from psycopg import Connection, Copy, Cursor
 
-from .clickhouse import _to_clickhouse_table
+from .clickhouse import send_to_clickhouse_table
 from .connector import Connector
 from .column import CustomPGColumn, PGColumn
 from .convertor import ElephantHunter
-from .errors import ElephantHunterAttributeError
+from .errors import ElephantHunterAttributeError, ElephantHunterClickhouseError
+from .mode_selector import _mode_selector
 from .multiquery import _execute_multiquery
+
+if TYPE_CHECKING:
+    from .enums import ElephantClickhouseMode
 
 
 class ElephantConnect:
     """Postgres connection over psycopg with ElephantHunter streaming."""
 
-    def __init__(self, connector: Connector) -> None:
+    def __init__(
+        self,
+        connector: Connector,
+        clickhouse: Connector | None = None,
+    ) -> None:
         """Class initialization."""
 
         self._connector = connector
+        self._clickhouse = clickhouse
         self._connection = Connection.connect(
             autocommit=True,
             **self._connector._asdict(),
         )
         self._cursor = self._connection.cursor()
         self._queries_path = Path(__file__).absolute().parent / "queries"
+        self._clickhouse_mode: ElephantClickhouseMode | None = None
+
+        if self._clickhouse:
+            self.init_clickhouse(self._clickhouse)
 
     def __enter__(self) -> "ElephantConnect":
         return self
@@ -94,6 +107,16 @@ class ElephantConnect:
     def cursor(self) -> Cursor:
         return self._cursor
 
+    def init_clickhouse(
+        self,
+        connector: Connector,
+        timeout: float = 0.01,
+    ) -> None:
+        """Init Clickhouse connection."""
+
+        self._clickhouse = connector
+        self._clickhouse_mode = _mode_selector(self._clickhouse.host, timeout)
+
     def get_hunter(
         self,
         query: str | None = None,
@@ -127,7 +150,6 @@ class ElephantConnect:
     def to_clickhouse(
         self,
         clickhouse_table: str,
-        clickhouse_connector: Connector,
         query: str | None = None,
         table_name: str | None = None,
         custom_columns: dict[int, CustomPGColumn] | None = None,
@@ -138,6 +160,9 @@ class ElephantConnect:
         """Send arrow stream from postgres to clickhouse.
         Return ElephantHunter object for get Arrow Stream data params."""
 
+        if not self._clickhouse and not self._clickhouse_mode:
+            raise ElephantHunterClickhouseError("Clickhouse not defined.")
+
         hunter = self.get_hunter(
             query,
             table_name,
@@ -145,10 +170,11 @@ class ElephantConnect:
             rows_per_batch,
             zstd_level,
         )
-        _to_clickhouse_table(
-            clickhouse_table,
+        send_to_clickhouse_table(
+            self._clickhouse,
+            self._clickhouse_mode,
             hunter,
-            clickhouse_connector,
+            clickhouse_table,
             timeout,
         )
         return hunter

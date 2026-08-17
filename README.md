@@ -150,3 +150,8 @@ ElephantHunter(
 - Python 3.10+
 - Cython (для сборки)
 - libc (стандартная C библиотека)
+- pglast==8.4 (Парсинг SQL запросов)
+- psycopg==3.3.4 (Клиент для соединения с Postgres)
+- pyarrow==25.0.1 (Библиотека для работы Flight и Arrow форматом)
+- urllib3==2.7.0 (Библиотека для работы с HTTP протоколом)
+- zstandard==0.25.0 (ZSTD сжатие)

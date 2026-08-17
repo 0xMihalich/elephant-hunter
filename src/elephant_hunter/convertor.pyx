@@ -16,23 +16,12 @@ from elephant_hunter.core.schema cimport create_schema
 cdef class ElephantHunter:
     """Convert pgcopy dump to arrow stream."""
 
-    cdef:
-        public list columns
-        public object pgcopy
-        PGExtractor _extractor
-        ZSTDCompressor _zstd
-        list _oids
-        list _nesting
-        int _rows_per_batch
-        size_t _total_bytes
-        size_t _compressed_bytes
-
     def __init__(
         self,
         columns: list[PGColumn],
         pgcopy: BufferedReader | Path | str,
         rows_per_batch: int = 8192,
-        zstd_level: int = 3,
+        zstd_level: int = 1,
     ) -> None:
         """Class initialization."""
 
@@ -58,6 +47,8 @@ cdef class ElephantHunter:
             self._rows_per_batch,
         )
         self._zstd = ZSTDCompressor(zstd_level)
+        self._buffer = bytearray()
+        self._stream_iterator = None
 
     def __enter__(self) -> "ElephantHunter":
         return self
@@ -69,6 +60,7 @@ cdef class ElephantHunter:
         exc_tb: TracebackType | None,
     ) -> None:
         _ = exc_type, exc_val, exc_tb
+        self._stream_iterator = None
         self.close()
 
     def __repr__(self) -> str:
@@ -101,22 +93,17 @@ Arrow Stream Size: {self.total_size}{compressed_size}"""
     cdef str __string_size(self, size_t size):
         """Convert byte size to a human-readable string."""
 
-        cdef str unit, value
+        cdef str unit, value, maximize = "YB"
+        cdef double float_size = <double>size
+        cdef double step_size = 1024.0
 
-        if size <= 0:
-            return "0 B"
+        for unit in ("B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", maximize):
 
-        for unit in ("B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"):
-
-            if size < 1024 or unit == "YB":
-
-                if unit == "B":
-                    return f"{size} B"
-
-                value = f"{size:.2f}".rstrip("0.")
+            if float_size < step_size or unit is maximize:
+                value = f"{float_size:.2f}".rstrip("0").rstrip(".")
                 return f"{value} {unit}"
 
-            size /= 1024
+            float_size /= step_size
 
     @property
     def num_columns(self) -> int:
@@ -155,6 +142,10 @@ Arrow Stream Size: {self.total_size}{compressed_size}"""
         cdef str string_size = self.__string_size(self._compressed_bytes)
         return f"{string_size} ({self._compressed_bytes:,} bytes)"
 
+    @property
+    def closed(self) -> bool:
+        return self._extractor.finished
+
     cpdef void close(self):
 
         if not self.is_finished:
@@ -181,6 +172,25 @@ Arrow Stream Size: {self.total_size}{compressed_size}"""
 
         for chunk in self._zstd.send_chunks(self.stream()):
             yield self.__calc_compressed_size(chunk)
+
+    cpdef bytes read(self, size_t size):
+        """Read up to size bytes from Arrow stream."""
+
+        cdef memoryview chunk
+
+        if self._stream_iterator is None:
+            self._stream_iterator = iter(self.stream())
+
+        while len(self._buffer) < size:
+            try:
+                chunk = next(self._stream_iterator)
+                self._buffer.extend(chunk.tobytes())
+            except StopIteration:
+                break
+
+        result = bytes(self._buffer[:size])
+        self._buffer = self._buffer[size:]
+        return result
 
     cpdef void write(self, object path, bint compressed = False):
         """Write Arrow Stream to file or fileobj."""
