@@ -15,7 +15,7 @@ from elephant_hunter.core.pgcodecs.networks cimport ipaddr_codec, macaddr_codec,
 from elephant_hunter.core.pgcodecs.numerics cimport numeric_codec
 from elephant_hunter.core.pgcodecs.times cimport time_codec, timetz_codec
 from elephant_hunter.core.pgcodecs.timestamps cimport timestamp_codec
-from elephant_hunter.core.pgcodecs.uuids cimport uuid_codec
+from elephant_hunter.core.pgcodecs.uuids cimport uuid_codec, uuid_string_codec
 from elephant_hunter.core.pgcodecs.vectors cimport vector_codec
 
 
@@ -24,7 +24,7 @@ cdef int[4096] OID_TYPE
 cdef int[4096] INTERNAL_TYPE
 
 
-cdef void _init_mapping():
+cdef void _init_mapping(bint string_uuid):
     cdef int i
 
     for i in range(MAX_OID):
@@ -106,7 +106,12 @@ cdef void _init_mapping():
     OID_TYPE[<int>Oid.TIMETZ] = Type.Time
     OID_TYPE[<int>Oid.TSQUERY] = Type.Utf8
     OID_TYPE[<int>Oid.TSVECTOR] = Type.Utf8
-    OID_TYPE[<int>Oid.UUID] = Type.FixedSizeBinary
+
+    if string_uuid is True:
+        OID_TYPE[<int>Oid.UUID] = Type.Utf8
+    else:
+        OID_TYPE[<int>Oid.UUID] = Type.FixedSizeBinary
+
     OID_TYPE[<int>Oid.VARBIT] = Type.Utf8
     OID_TYPE[<int>Oid.VARCHAR] = Type.Utf8
     OID_TYPE[<int>Oid.XML] = Type.Utf8
@@ -152,7 +157,7 @@ cdef void _init_mapping():
     INTERNAL_TYPE[<int>Oid._XML] = Oid.XML
 
 
-cdef inline size_t item_size(int oid) noexcept nogil:
+cdef inline size_t item_size(int oid, bint string_uuid) noexcept nogil:
     if oid in (BIT, BOOL):
         return 1
     if oid == INT2:
@@ -161,7 +166,9 @@ cdef inline size_t item_size(int oid) noexcept nogil:
         return 4
     if oid in (FLOAT8, INT8, MONEY, TIME, TIMESTAMP, TIMESTAMPTZ, TIMETZ):
         return 8
-    if oid in (INTERVAL, NUMERIC, UUID):
+    if oid in (INTERVAL, NUMERIC):
+        return 16
+    if oid == UUID and not string_uuid:
         return 16
 
     return 0
@@ -169,7 +176,7 @@ cdef inline size_t item_size(int oid) noexcept nogil:
 
 cdef io_function* IO_FUNCTION = NULL
 
-cdef void _init_io_functions():
+cdef void _init_io_functions(bint string_uuid):
     global IO_FUNCTION
     IO_FUNCTION = <io_function*>malloc(MAX_OID * sizeof(io_function))
     memset(IO_FUNCTION, 0, MAX_OID * sizeof(io_function))
@@ -244,7 +251,12 @@ cdef void _init_io_functions():
     IO_FUNCTION[1562] = varbit_codec  # varbit
     IO_FUNCTION[1563] = array_codec  # _varbit
     IO_FUNCTION[1700] = numeric_codec  # numeric
-    IO_FUNCTION[2950] = uuid_codec  # uuid
+
+    if string_uuid is True:  # uuid
+        IO_FUNCTION[2950] = uuid_string_codec
+    else:
+        IO_FUNCTION[2950] = uuid_codec
+
     IO_FUNCTION[2951] = array_codec  # _uuid
     IO_FUNCTION[3614] = vector_codec  # tsvector
     IO_FUNCTION[3615] = vector_codec  # tsquery

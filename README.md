@@ -65,7 +65,7 @@ print(hunter)
 | `TIMESTAMP` | Timestamp[`us`] |
 | `TIMESTAMPTZ` | Timestamp[`us`, tz=UTC] |
 | `INTERVAL` | Interval[`month_day_nano`] |
-| `UUID` | FixedSizeBinary[`16`] |
+| `UUID` | Utf8, FixedSizeBinary[`16`] |
 | `JSON`, `JSONB` | Utf8 |
 | `XML` | Utf8 |
 | `INET`, `CIDR` | Utf8 |

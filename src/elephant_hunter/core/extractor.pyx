@@ -18,7 +18,14 @@ cdef bytes HEADER = b"PGCOPY\n\xff\r\n\x00"
 cdef class PGExtractor:
     """Extract values as unsigned char** from pgcopy format."""
 
-    def __init__(self, path: object, oids: list[int], nesting: list[int], rows_per_batch: int = 8192) -> None:
+    def __init__(
+        self,
+        path: object,
+        oids: list[int],
+        nesting: list[int],
+        rows_per_batch: int = 8192,
+        string_uuid: bool = True,
+    ) -> None:
         """Class initialization."""
 
         cdef object _path
@@ -35,6 +42,7 @@ cdef class PGExtractor:
         else:
             _path = path
 
+        self.string_uuid = <bint>string_uuid
         self._reader = Reader(_path)
         self.finished = False
         self._reader.read(ptr, 11)
@@ -64,7 +72,7 @@ cdef class PGExtractor:
         for idx in range(self.columns):
             self.oids[idx] = oids[idx]
             self.nesting[idx] = nesting[idx]
-            self.type_sizes[idx] = item_size(oids[idx])
+            self.type_sizes[idx] = item_size(oids[idx], self.string_uuid)
             nested_columns[idx].idx = idx
             nested_columns[idx].nested = <int>nesting[idx]
 
@@ -86,7 +94,7 @@ cdef class PGExtractor:
         self._nested_collector = NestedBufferCollector()
         self._nested_collector.cinit(nested_columns, self.columns)
         self._init_buffers()
-        _init_io_functions()
+        _init_io_functions(self.string_uuid)
 
     def __dealloc__(self) -> None:
         _cleanup_io_functions()
@@ -165,7 +173,7 @@ cdef class PGExtractor:
             self.validity_buffers[col_idx] = <unsigned char*>malloc(validity_size)
             memset(self.validity_buffers[col_idx], 0, validity_size)
             self.validity_sizes[col_idx] = validity_size
-            fixed_size = item_size(self.oids[col_idx])
+            fixed_size = item_size(self.oids[col_idx], self.string_uuid)
 
             if fixed_size == 0:
                 self.data_capacities[col_idx] = self.rows_per_batch * 50

@@ -22,6 +22,7 @@ cdef class ElephantHunter:
         pgcopy: BufferedReader | Path | str,
         rows_per_batch: int = 8192,
         zstd_level: int = 1,
+        string_uuid: bool = True,
     ) -> None:
         """Class initialization."""
 
@@ -35,6 +36,7 @@ cdef class ElephantHunter:
 
         self.columns = columns
         self.pgcopy = pgcopy
+        self.string_uuid = <bint>string_uuid
         self._oids = [column.oid for column in self.columns]
         self._nesting = [column.nested for column in self.columns]
         self._rows_per_batch = rows_per_batch
@@ -45,6 +47,7 @@ cdef class ElephantHunter:
             self._oids,
             self._nesting,
             self._rows_per_batch,
+            self.string_uuid,
         )
         self._zstd = ZSTDCompressor(zstd_level)
         self._buffer = bytearray()
@@ -157,7 +160,7 @@ Arrow Stream Size: {self.total_size}{compressed_size}"""
         if self.is_finished:
             raise ElephantHunterError("Stream closed.")
 
-        yield self.__calc_size(create_schema(self.columns))
+        yield self.__calc_size(create_schema(self.columns, self.string_uuid))
 
         while not self.is_finished:
             self._extractor.compile_batch_buffers()

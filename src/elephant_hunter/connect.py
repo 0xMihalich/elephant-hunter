@@ -124,6 +124,7 @@ class ElephantConnect:
         custom_columns: dict[int, CustomPGColumn] | None = None,
         rows_per_batch: int = 8192,
         zstd_level: int = 3,
+        string_uuid: bool = True,
     ) -> ElephantHunter:
         """Get ElephantHunter from database."""
 
@@ -145,7 +146,13 @@ class ElephantConnect:
                 columns[num] = column
 
         with self.__get_copy(query, table_name) as pgcopy:
-            return ElephantHunter(columns, pgcopy, rows_per_batch, zstd_level)
+            return ElephantHunter(
+                columns,
+                pgcopy,
+                rows_per_batch,
+                zstd_level,
+                string_uuid,
+            )
 
     def to_clickhouse(
         self,
@@ -156,6 +163,7 @@ class ElephantConnect:
         rows_per_batch: int = 8192,
         zstd_level: int = 1,
         timeout: int = 1200,
+        string_uuid: bool = True,
     ) -> ElephantHunter:
         """Send arrow stream from postgres to clickhouse.
         Return ElephantHunter object for get Arrow Stream data params."""
@@ -169,6 +177,7 @@ class ElephantConnect:
             custom_columns,
             rows_per_batch,
             zstd_level,
+            string_uuid,
         )
         send_to_clickhouse_table(
             self._clickhouse,

@@ -1,5 +1,11 @@
 # Version History
 
+## 0.2.5
+
+* Add UUID to uuid string function
+* Add optional parameter string_uuid: bool. Default is True
+* Update README.md
+
 ## 0.2.4
 
 * Add dependencies pyarrow==25.0.1

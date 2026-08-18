@@ -31,6 +31,7 @@ cdef class PGExtractor:
     cdef size_t* validity_sizes
     cdef size_t* offset_sizes
     cdef NestedBufferCollector _nested_collector
+    cdef bint string_uuid
 
     cdef int16_t _extract_int16(self)
     cdef int32_t _extract_int32(self)

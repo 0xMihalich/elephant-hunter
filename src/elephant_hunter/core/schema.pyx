@@ -8,24 +8,14 @@ cdef bytes ITEM = b"item"
 
 
 cdef int _get_start_point(int type_id):
-    if type_id == Type.Date:
+    if type_id in (Type.Date, Type.FixedSizeBinary, Type.FloatingPoint, Type.Interval):
         return 1
+    elif type_id in (Type.Int, Type.Time, Type.Timestamp):
+        return 2
     elif type_id == Type.Decimal:
         return 3
-    elif type_id == Type.FixedSizeBinary:
-        return 1
-    elif type_id == Type.FloatingPoint:
-        return 1
-    elif type_id == Type.Int:
-        return 2
-    elif type_id == Type.Interval:
-        return 1
-    elif type_id == Type.Time:
-        return 2
-    elif type_id == Type.Timestamp:
-        return 2
-    else:
-        return 0
+
+    return 0
 
 
 cdef size_t _build_type(
@@ -94,7 +84,12 @@ cdef size_t _make_offset(
     return builder.end_object()
 
 
-cdef tuple get_params(int oid, object precision, object scale):
+cdef tuple get_params(
+    int oid,
+    object precision,
+    object scale,
+    bint string_uuid,
+):
     cdef:
         int width = 0
         int prec = 0
@@ -106,7 +101,9 @@ cdef tuple get_params(int oid, object precision, object scale):
 
     if oid == Oid.BIT:
         width = 8
-    elif oid in (Oid.INT2, Oid.UUID):
+    elif oid == Oid.INT2:
+        width = 16
+    elif oid == Oid.UUID and not string_uuid:
         width = 16
     elif oid in (Oid.INT4, Oid.OID, Oid.TIME, Oid.TIMETZ):
         width = 32
@@ -155,6 +152,7 @@ cdef tuple create_type(
     object precision,
     object scale,
     object nested,
+    bint string_uuid,
 ):
     """Create Arrow type."""
 
@@ -165,7 +163,7 @@ cdef tuple create_type(
 
     if type_id is Type.List:
         child_oid = INTERNAL_TYPE[oid]
-        width, prec, sc, is_signed = get_params(child_oid, precision, scale)
+        width, prec, sc, is_signed = get_params(child_oid, precision, scale, string_uuid)
         child_id = OID_TYPE[child_oid]
         children = _build_list(builder, child_id, width, prec, sc, is_signed, 0)
 
@@ -173,23 +171,23 @@ cdef tuple create_type(
             for iter in range(nested - 1):
                 children = _build_list(builder, type_id, width, prec, sc, is_signed, children)
     else:
-        width, prec, sc, is_signed = get_params(oid, precision, scale)
+        width, prec, sc, is_signed = get_params(oid, precision, scale, string_uuid)
 
     type_offset = _build_type(builder, type_id, width, prec, sc, is_signed)
     return type_id, type_offset, children
 
 
-cdef memoryview create_schema(list columns):
+cdef memoryview create_schema(list columns, bint string_uuid):
     cdef object col
     cdef size_t fields_offset, schema_offset, type_offset, children
     cdef int type_id
     cdef list type_offsets = []
     cdef Builder builder = Builder()
 
-    _init_mapping()
+    _init_mapping(string_uuid)
 
     for col in columns:
-        type_id, type_offset, children = create_type(builder, col.oid, col.precision, col.scale, col.nested)
+        type_id, type_offset, children = create_type(builder, col.oid, col.precision, col.scale, col.nested, string_uuid)
         type_offset = _make_offset(builder, col.name.encode("utf-8"), type_id, type_offset, children)
         type_offsets.append(type_offset)
 

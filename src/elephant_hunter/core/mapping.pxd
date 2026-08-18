@@ -116,8 +116,8 @@ cdef enum Oid:
 
 cdef int[4096] OID_TYPE
 cdef int[4096] INTERNAL_TYPE
-cdef void _init_mapping()
-cdef size_t item_size(int oid) noexcept nogil
+cdef void _init_mapping(bint string_uuid)
+cdef size_t item_size(int oid, bint string_uuid) noexcept nogil
 ctypedef void (*io_function)(
     const unsigned char** pgcopy_buffer,
     unsigned char** arrow_buffer,
@@ -127,7 +127,7 @@ ctypedef void (*io_function)(
 ) noexcept nogil
 cdef io_function* IO_FUNCTION
 cdef size_t MAX_OID
-cdef void _init_io_functions()
+cdef void _init_io_functions(bint string_uuid)
 cdef void _cleanup_io_functions()
 cdef void convert_by_oid(
     int oid,

@@ -19,6 +19,7 @@ class ElephantHunter:
         pgcopy: BufferedReader | Path | str,
         rows_per_batch: int = 8192,
         zstd_level: int = 3,
+        string_uuid: bool = True,
     ) -> None:
         """Class initialization."""
 
