@@ -7,4 +7,4 @@ class ElephantClickhouseMode(IntEnum):
     DUMBO = 9090
     MUMBO = 8443
     JUMBO = 8123
-    PUMBO = 443
+    COCOJUMBO = 443

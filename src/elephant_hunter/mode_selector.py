@@ -18,10 +18,14 @@ def __port_checker(
         return False
 
 
-def _mode_selector(host: str, timeout: float = 0.01) -> ElephantClickhouseMode:
+def _mode_selector(host: str) -> ElephantClickhouseMode:
     """Select available Clickhouse mode."""
 
+    timeout = 0.02
+
     for mode in ElephantClickhouseMode:
+        if mode is ElephantClickhouseMode.COCOJUMBO:
+            timeout = 0.5
         if __port_checker(host, mode, timeout):
             return mode
     else:

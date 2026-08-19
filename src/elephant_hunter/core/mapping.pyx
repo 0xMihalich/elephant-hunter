@@ -174,6 +174,33 @@ cdef inline size_t item_size(int oid, bint string_uuid) noexcept nogil:
     return 0
 
 
+cdef inline bint fixed_size_list(int oid, bint string_uuid) noexcept nogil:
+    if oid in (
+        Oid._BIT,
+        Oid._BOOL,
+        Oid._DATE,
+        Oid._FLOAT4,
+        Oid._FLOAT8,
+        Oid._INT2,
+        Oid._INT4,
+        Oid._INT8,
+        Oid._INTERVAL,
+        Oid._MONEY,
+        Oid._NUMERIC,
+        Oid._OID,
+        Oid._TIME,
+        Oid._TIMESTAMP,
+        Oid._TIMESTAMPTZ,
+        Oid._TIMETZ,
+    ):
+        return True
+
+    if oid == Oid._UUID and not string_uuid:
+        return True
+
+    return False
+
+
 cdef io_function* IO_FUNCTION = NULL
 
 cdef void _init_io_functions(bint string_uuid):

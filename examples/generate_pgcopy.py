@@ -23,6 +23,6 @@ def gen_data(rows: int) -> Generator[tuple[date, UUID, str, float, int]]:
         yield date(year, month, day), uuid4(), token_urlsafe(16), uniform(0.1, 10.9), randint(1, 100)  # noqa: E501, S311
 
 
-with open("examples/dump.pgcopy", "wb") as file:
+with open("examples/binary/dump.pgcopy", "wb") as file:
     writer = PGCopyWriter(columns, file)
     writer.write(gen_data(1_000_000))

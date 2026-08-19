@@ -10,8 +10,13 @@ columns = [
     PGColumn("value", Oid.INT4),
 ]
 pgcopy = "examples/dump.pgcopy"
-hunter = ElephantHunter(columns, pgcopy, rows_per_batch=8192)
+hunter = ElephantHunter(
+    columns,
+    pgcopy,
+    rows_per_batch=8192,
+    string_uuid=False,
+)
 start = time()
-hunter.write("examples/dump.arrow")
+hunter.write("examples/binary/dump.arrow")
 print(hunter)
 print("Total seconds:", time() - start)

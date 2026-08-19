@@ -118,6 +118,7 @@ cdef int[4096] OID_TYPE
 cdef int[4096] INTERNAL_TYPE
 cdef void _init_mapping(bint string_uuid)
 cdef size_t item_size(int oid, bint string_uuid) noexcept nogil
+cdef bint fixed_size_list(int oid, bint string_uuid) noexcept nogil
 ctypedef void (*io_function)(
     const unsigned char** pgcopy_buffer,
     unsigned char** arrow_buffer,

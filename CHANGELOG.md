@@ -1,5 +1,16 @@
 # Version History
 
+## 0.2.6
+
+* Add function get_custom_columns()
+* Fix function create_schema()
+* Fix working with arrays
+* Refactor examples
+* Refactor method ElephantConnect.to_clickhouse()
+* Rename copy_to.sql -> copy.sql
+* Delete copy_from.sql
+* Delete attribute timeout from method ElephantConnect.init_clickhouse()
+
 ## 0.2.5
 
 * Add UUID to uuid string function

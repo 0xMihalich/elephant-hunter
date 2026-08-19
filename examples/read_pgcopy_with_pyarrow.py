@@ -9,7 +9,7 @@ columns = [
     PGColumn("score", Oid.FLOAT8),
     PGColumn("value", Oid.INT4),
 ]
-pgcopy = "examples/dump.pgcopy"
+pgcopy = "examples/binary/dump.pgcopy"
 hunter = ElephantHunter(columns, pgcopy, rows_per_batch=8192)
 
 with ipc.open_stream(hunter) as reader:

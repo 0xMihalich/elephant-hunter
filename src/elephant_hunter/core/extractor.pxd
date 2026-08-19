@@ -15,6 +15,7 @@ cdef class PGExtractor:
     cdef int32_t batch_rows
     cdef int* oids
     cdef int* nesting
+    cdef int* fixed_sizes
     cdef size_t* type_sizes
     cdef size_t* sizes
     cdef size_t* offsets

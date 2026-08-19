@@ -5,7 +5,13 @@ from libc.stdlib cimport malloc, free, realloc
 from libc.string cimport memset, memcpy
 from pathlib import Path
 
-from elephant_hunter.core.mapping cimport item_size, _cleanup_io_functions, _init_io_functions, convert_by_oid
+from elephant_hunter.core.mapping cimport (
+    fixed_size_list,
+    item_size,
+    _cleanup_io_functions,
+    _init_io_functions,
+    convert_by_oid,
+)
 from elephant_hunter.core.pgcodecs.io cimport read_int16, read_int32, write_int32
 from elephant_hunter.core.nested cimport NestedLevel, NestedColumn
 from elephant_hunter.core.reader cimport Reader
@@ -67,11 +73,13 @@ cdef class PGExtractor:
         self.batch_rows = 0
         self.oids = <int*>malloc(self.columns * sizeof(int))
         self.nesting = <int*>malloc(self.columns * sizeof(int))
+        self.fixed_sizes = <int*>malloc(self.columns * sizeof(int))
         self.type_sizes = <size_t*>malloc(self.columns * sizeof(size_t))
 
         for idx in range(self.columns):
             self.oids[idx] = oids[idx]
             self.nesting[idx] = nesting[idx]
+            self.fixed_sizes[idx] = fixed_size_list(oids[idx], self.string_uuid)
             self.type_sizes[idx] = item_size(oids[idx], self.string_uuid)
             nested_columns[idx].idx = idx
             nested_columns[idx].nested = <int>nesting[idx]
@@ -103,6 +111,8 @@ cdef class PGExtractor:
             free(self.oids)
         if self.nesting != NULL:
             free(self.nesting)
+        if self.fixed_sizes != NULL:
+            free(self.fixed_sizes)
         if self.type_sizes != NULL:
             free(self.type_sizes)
         if self.sizes != NULL:
@@ -351,10 +361,13 @@ cdef class PGExtractor:
 
             if self._nested_collector.has_levels(col_idx):
                 num_levels = self._nested_collector.col_level_count[col_idx]
+
                 for level_idx in range(num_levels - 1, -1, -1):
                     lvl = self._nested_collector.get_level(col_idx, level_idx)
+
                     if level_idx == 0:
                         validity_size = self._nested_collector.validity_sizes[col_idx]
+
                         if validity_size > 0:
                             self._append_offset(self.batch_body_length)
                             self._append_size(validity_size)
@@ -362,12 +375,16 @@ cdef class PGExtractor:
                         else:
                             self._append_offset(0)
                             self._append_size(0)
+
                     elif level_idx != self._nested_collector.get_nesting(col_idx):
                         self._append_offset(0)
                         self._append_size(0)
-                    self._append_offset(self.batch_body_length)
-                    self._append_size(lvl.offsets_size)
-                    self.batch_body_length += self._align_to_8(lvl.offsets_size)
+
+                    if not (self.fixed_sizes[col_idx] and level_idx == 0):
+                        self._append_offset(self.batch_body_length)
+                        self._append_size(lvl.offsets_size)
+                        self.batch_body_length += self._align_to_8(lvl.offsets_size)
+
             elif self.type_sizes[col_idx] == 0:
                 offset_size = (self.batch_rows + 1) * 4
                 self._append_offset(self.batch_body_length)
@@ -378,6 +395,7 @@ cdef class PGExtractor:
                 data_size = self.data_sizes[col_idx]
             else:
                 data_size = self.batch_rows * self.type_sizes[col_idx]
+
             self._append_offset(self.batch_body_length)
             self._append_size(data_size)
             self.batch_body_length += self._align_to_8(data_size)
@@ -403,15 +421,21 @@ cdef class PGExtractor:
 
             if self._nested_collector.has_levels(col_idx):
                 num_levels = self._nested_collector.col_level_count[col_idx]
+
                 for level_idx in range(num_levels - 1, -1, -1):
                     lvl = self._nested_collector.get_level(col_idx, level_idx)
+
                     if level_idx == 0:
                         validity_size = self._nested_collector.validity_sizes[col_idx]
+
                         if validity_size > 0:
                             memcpy(body + current_offset, self._nested_collector.validity_buffers[col_idx], validity_size)
                             current_offset += self._align_to_8(validity_size)
-                    memcpy(body + current_offset, lvl.offsets, lvl.offsets_size)
-                    current_offset += self._align_to_8(lvl.offsets_size)
+
+                    if not (self.fixed_sizes[col_idx] and level_idx == 0):
+                        memcpy(body + current_offset, lvl.offsets, lvl.offsets_size)
+                        current_offset += self._align_to_8(lvl.offsets_size)
+
             elif self.type_sizes[col_idx] == 0:
                 offset_size = (self.batch_rows + 1) * 4
                 memcpy(body + current_offset, self.offset_buffers[col_idx], offset_size)

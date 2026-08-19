@@ -1,10 +1,16 @@
-from pyarrow._flight import FlightClient, FlightDescriptor, FlightCallOptions
+from pyarrow._flight import (
+    FlightClient,
+    FlightDescriptor,
+    FlightCallOptions,
+    FlightServerError,
+)
 from pyarrow.ipc import IpcWriteOptions, open_stream
 from pyarrow.lib import Codec
 from urllib3 import request
 
 from elephant_hunter.enums import ElephantClickhouseMode
 from elephant_hunter.errors import ElephantHunterClickhouseError
+from elephant_hunter.column import CustomPGColumn
 from elephant_hunter.connector import Connector
 from elephant_hunter.convertor cimport ElephantHunter
 
@@ -78,20 +84,116 @@ cdef void _flight_writer(
     cdef str command = f"INSERT INTO {table} FORMAT Arrow"
     cdef object descriptor = FlightDescriptor.for_command(command)
     cdef object write_options = IpcWriteOptions(compression=Codec("zstd"))
-    cdef object client = FlightClient(url)
-    cdef tuple headers = client.authenticate_basic_token(user, password)
-    cdef object options = FlightCallOptions(
-        headers=[headers],
-        write_options=write_options,
-    )
-    cdef object reader, writer, batch
+    cdef object client, options, reader, writer, batch
+    cdef tuple headers
+    cdef str error_msg
 
-    with open_stream(hunter) as reader:
-        writer, _ = client.do_put(descriptor, reader.schema, options)
+    try:
+        client = FlightClient(url)
+        headers = client.authenticate_basic_token(user, password)
+        options = FlightCallOptions(
+            headers=[headers],
+            write_options=write_options,
+        )
+        with open_stream(hunter) as reader:
+            writer, _ = client.do_put(descriptor, reader.schema, options)
 
-        with writer:
-            for batch in reader:
-                writer.write_batch(batch)
+            with writer:
+                for batch in reader:
+                    writer.write_batch(batch)
+    except FlightServerError as error:
+        error_msg = str(error)[22:]
+        raise ElephantHunterClickhouseError(error_msg)
+    finally:
+        client.close()
+
+
+def _http_columns(
+    url: str,
+    user: str,
+    password: str,
+    command: str,
+    timeout: int,
+) -> dict[int, CustomPGColumn]:
+    """Get CustomPGColumn dictionary from clickhouse table in http mode."""
+
+    cdef str http_url = f"{url}/?query={command}"
+    cdef dict headers = {
+        "X-ClickHouse-User": user,
+        "X-ClickHouse-Key": password,
+        "X-ClickHouse-Format": "JSONCompactColumns",
+    }
+
+    try:
+        response = request(
+            method="POST",
+            url=http_url,
+            headers=headers,
+            timeout=timeout,
+        )
+
+        if response.status != 200:
+            error_msg = response.data.decode("utf-8")
+            raise ElephantHunterClickhouseError(error_msg)
+
+        schema = response.json()
+        return {
+            num: CustomPGColumn(name, dtype.count("Array"))
+            for num, (name, dtype) in enumerate(zip(*schema[:2]))
+        }
+    finally:
+        response.close()
+
+
+cdef dict _flight_columns(str url, str user, str password, str command):
+    """Get CustomPGColumn dictionary from clickhouse table in flight mode."""
+
+    cdef object client, headers, options, descriptor, reader, table
+    cdef list flight_info, row
+    cdef int num
+    cdef str error_msg
+
+    try:
+        client = FlightClient(url)
+        headers = client.authenticate_basic_token(user, password)
+        options = FlightCallOptions(headers=[headers])
+        descriptor = FlightDescriptor.for_command(command)
+        flight_info = client.get_flight_info(descriptor, options)
+
+        if not flight_info.endpoints:
+            error_msg = "No endpoints returned from Flight server"
+            raise ElephantHunterClickhouseError(error_msg)
+
+        reader = client.do_get(flight_info.endpoints[0].ticket, options)
+        table = reader.read_all()
+        return {
+            num: CustomPGColumn(row["name"], row["type"].count("Array"))
+            for num, row in enumerate(table.to_pylist())
+        }
+    except FlightServerError as error:
+        error_msg = str(error)[22:]
+        raise ElephantHunterClickhouseError(error_msg)
+    finally:
+        client.close()
+
+
+def get_custom_columns(
+    connector: Connector,
+    mode: ElephantClickhouseMode,
+    table: str,
+    timeout: int = 1200,
+) -> dict[int, CustomPGColumn]:
+    """Get CustomPGColumn dictionary from clickhouse table."""
+
+    cdef str url = make_url(connector, mode)
+    cdef str command = f"DESCRIBE TABLE {table}"
+    cdef str user = connector.user
+    cdef str password = connector.password
+
+    if mode is ElephantClickhouseMode.DUMBO:
+        return _flight_columns(url, user, password, command)
+
+    return _http_columns(url, user, password, command, timeout)
 
 
 def send_to_clickhouse_table(

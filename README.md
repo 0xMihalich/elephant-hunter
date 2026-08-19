@@ -1,26 +1,26 @@
-# ElephantHunter PostgreSQL COPY TO BINARY -> Apache Arrow IPC
+# ElephantHunter
 
-## Описание
+**Высокопроизводительный конвертер PostgreSQL `COPY TO BINARY` -> Apache Arrow IPC Stream**
 
-`elephant-hunter` - это высокопроизводительный конвертер из бинарного формата PostgreSQL (`COPY TO BINARY`) в Apache Arrow IPC Stream.
+Написан на Cython с ручным управлением памятью и работой без GIL.
 
-Реализован на Cython с ручным управлением памятью и работой без GIL, что обеспечивает скорость, близкую к нативным C/C++ решениям.
+---
 
 ## Установка
-
-Из локальной директории
 
 ```bash
 pip install .
 ```
 
-Из репозитория
+Или из репозитория:
 
 ```bash
-pip install git+https://adm-dwh-git.dns-shop.ru/de_dune/elephant_hunter.git
+pip install git+https://github.com/your-repo/elephant-hunter.git
 ```
 
-## Использование
+---
+
+## Быстрый старт
 
 ```python
 from elephant_hunter import ElephantHunter, PGColumn, Oid
@@ -32,27 +32,23 @@ columns = [
     PGColumn("created_at", Oid.TIMESTAMP),
 ]
 
-pgcopy = "dumps/data.pgcopy"
-
-hunter = ElephantHunter(columns, pgcopy, rows_per_batch=8192)
-
-# Генерация Apache Arrow Stream (байты)
-for batch in hunter.stream():
-    # batch - это memoryview
-    # можно сразу писать в файл или отправлять по сети
-    pass
+hunter = ElephantHunter(columns, "dump.pgcopy", rows_per_batch=8192)
 
 # Запись в файл
 hunter.write("data.arrow")
 
-# Информация
-print(hunter)
+# Или потоковая обработка
+for batch in hunter.stream():
+    # batch - memoryview с Arrow IPC данными
+    pass
 ```
+
+---
 
 ## Поддерживаемые типы
 
-| PostgreSQL OID | Arrow Type |
-|----------------|------------|
+| PostgreSQL | Arrow |
+|------------|-------|
 | `BOOL` | Bool |
 | `INT2`, `INT4`, `INT8` | Int16, Int32, Int64 |
 | `FLOAT4`, `FLOAT8` | Float32, Float64 |
@@ -60,12 +56,12 @@ print(hunter)
 | `MONEY` | Decimal64(18, 2) |
 | `TEXT`, `VARCHAR`, `BPCHAR`, `CHAR` | Utf8 |
 | `BYTEA` | Binary |
-| `DATE` | Date32[`day`] |
-| `TIME`, `TIMETZ` | Time32[`us`] |
-| `TIMESTAMP` | Timestamp[`us`] |
-| `TIMESTAMPTZ` | Timestamp[`us`, tz=UTC] |
-| `INTERVAL` | Interval[`month_day_nano`] |
-| `UUID` | Utf8, FixedSizeBinary[`16`] |
+| `DATE` | Date32[day] |
+| `TIME`, `TIMETZ` | Time32[us] |
+| `TIMESTAMP` | Timestamp[us] |
+| `TIMESTAMPTZ` | Timestamp[us, tz=UTC] |
+| `INTERVAL` | Interval[month_day_nano] |
+| `UUID` | Utf8 или FixedSizeBinary[16] |
 | `JSON`, `JSONB` | Utf8 |
 | `XML` | Utf8 |
 | `INET`, `CIDR` | Utf8 |
@@ -76,82 +72,176 @@ print(hunter)
 | `TSVECTOR`, `TSQUERY` | Utf8 |
 | `POINT`, `LINE`, `LSEG`, `BOX`, `PATH`, `POLYGON`, `CIRCLE` | Utf8 |
 
+---
+
 ## Массивы
 
 ```python
-# Пример массива
-columns = [
-    PGColumn("tags", Oid._TEXT),          # массив строк
-    PGColumn("matrix", Oid._INT4, nested=2),  # двумерный массив int
-]
+# Одномерный массив
+PGColumn("tags", Oid._TEXT, nested=1)
+
+# Двумерный массив
+PGColumn("matrix", Oid._INT4, nested=2)
 ```
 
-`PGColumn` параметры:
+---
+
+## Параметры PGColumn
 
 | Параметр | Тип | Описание |
 |----------|-----|----------|
 | `name` | `str` | Имя колонки |
 | `oid` | `int` | OID типа из PostgreSQL |
-| `precision` | `int \ None` | Для NUMERIC (по умолчанию 38) |
-| `scale` | `int \ None` | Для NUMERIC (по умолчанию 0) |
-| `nested` | `int \ None` | Количество уровней вложенности для массивов |
+| `precision` | `int` | Для NUMERIC (по умолчанию 0) |
+| `scale` | `int` | Для NUMERIC (по умолчанию 0) |
+| `nested` | `int` | Уровни вложенности для массивов (по умолчанию 0) |
 
-## Классы
+---
 
-### `PGColumn`
+## API
 
-Описывает колонку в pgcopy дампе.
-
-```python
-PGColumn(
-    name: str,           # имя колонки
-    oid: int,            # OID типа из PostgreSQL
-    precision: int = 0,  # для NUMERIC
-    scale: int = 0,      # для NUMERIC
-    nested: int = 0,     # количество уровней вложенности (для массивов)
-)
-```
-
-### `ElephantHunter`
-
-Основной класс для конвертации.
+### ElephantHunter
 
 ```python
 ElephantHunter(
     columns: list[PGColumn],
     pgcopy: str | Path | BufferedReader,
-    rows_per_batch: int = 8192,  # количество строк в батче
+    rows_per_batch: int = 8192,
+    zstd_level: int = 1,
+    string_uuid: bool = True,
 )
 ```
 
-#### Методы и свойства
+**Методы:**
 
-| Метод/Свойство | Описание |
-|----------------|----------|
-| `stream()` | Генератор байтов Arrow Stream |
-| `write(path)` | Запись в файл или файловый объект |
-| `close()` | Закрывает pgcopy файл |
+| Метод | Описание |
+|-------|----------|
+| `stream()` | Генератор memoryview с Arrow IPC данными |
+| `zstd_stream()` | Генератор сжатых zstd данных |
+| `write(path, compressed=False)` | Запись в файл |
+| `read(size)` | Чтение указанного количества байт |
+| `close()` | Закрытие ресурсов |
+
+**Свойства:**
+
+| Свойство | Описание |
+|----------|----------|
 | `num_columns` | Количество колонок |
 | `total_rows` | Общее количество строк |
+| `total_batches` | Количество батчей |
+| `rows_per_batch` | Строк в батче (можно изменить) |
 | `is_finished` | Флаг завершения чтения |
-| `rows_per_batch` | Количество строк в батче (можно изменить) |
+| `total_size` | Размер Arrow потока |
+| `compressed_size` | Размер сжатого потока |
 
-## Особенности
+---
 
-- **Высокая производительность**: Cython + ручное управление памятью
-- **Работа без GIL**: на критических участках
-- **Потоковая обработка**: данные читаются батчами
-- **Поддержка NULL**: корректная обработка через validity bitmap
-- **Поддержка массивов**: вложенные списки любой глубины
-- **Совместимость**: полное соответствие Arrow IPC формату
+## Интеграция с ClickHouse
+
+### HTTP
+
+```python
+from elephant_hunter import ElephantHunter, PGColumn, Oid
+from elephant_hunter.clickhouse import send_to_clickhouse_table
+from elephant_hunter.connector import Connector
+from elephant_hunter.enums import ElephantClickhouseMode
+
+clickhouse = Connector(
+    host="clickhouse.example.com",
+    dbname="",
+    user="default",
+    password="",
+    port=8123,
+)
+
+hunter = ElephantHunter(columns, "dump.pgcopy")
+
+send_to_clickhouse_table(
+    connector=clickhouse,
+    mode=ElephantClickhouseMode.JUMBO,  # HTTP
+    hunter=hunter,
+    table="default.table_name",
+)
+```
+
+### Flight (gRPC)
+
+```python
+send_to_clickhouse_table(
+    connector=clickhouse,
+    mode=ElephantClickhouseMode.DUMBO,  # Flight
+    hunter=hunter,
+    table="default.table_name",
+)
+```
+
+### Получение структуры таблицы
+
+```python
+from elephant_hunter.clickhouse import get_custom_columns
+
+columns = get_custom_columns(
+    connector=clickhouse,
+    mode=ElephantClickhouseMode.JUMBO,
+    table="default.table_name",
+)
+# Возвращает dict[int, CustomPGColumn]
+```
+
+---
+
+## ElephantConnect
+
+Интеграция с PostgreSQL через `psycopg`.
+
+```python
+from elephant_hunter import ElephantConnect, Connector
+
+pg = Connector(
+    host="localhost",
+    dbname="test",
+    user="postgres",
+    password="",
+    port=5432,
+)
+
+ch = Connector(
+    host="clickhouse.example.com",
+    dbname="",
+    user="default",
+    password="",
+    port=8123,
+)
+
+with ElephantConnect(pg, ch) as econn:
+    hunter = econn.to_clickhouse(
+        clickhouse_table="default.target",
+        query="SELECT * FROM source_table",
+    )
+    print(hunter.total_rows)
+```
+
+### Параметры to_clickhouse
+
+| Параметр | Описание |
+|----------|----------|
+| `clickhouse_table` | Полное имя таблицы в ClickHouse |
+| `query` | SQL запрос к PostgreSQL |
+| `table_name` | Имя таблицы/вью в PostgreSQL |
+| `rows_per_batch` | Строк в батче |
+| `zstd_level` | Уровень сжатия (1-22) |
+| `timeout` | Таймаут в секундах |
+| `string_uuid` | UUID как строка |
+| `custom_columns_from_ch` | Получить имена колонок из ClickHouse |
+
+---
 
 ## Зависимости
 
 - Python 3.10+
-- Cython (для сборки)
-- libc (стандартная C библиотека)
-- pglast==8.4 (Парсинг SQL запросов)
-- psycopg==3.3.4 (Клиент для соединения с Postgres)
-- pyarrow==25.0.1 (Библиотека для работы Flight и Arrow форматом)
-- urllib3==2.7.0 (Библиотека для работы с HTTP протоколом)
-- zstandard==0.25.0 (ZSTD сжатие)
+- Cython
+- pyarrow >= 25.0.1
+- psycopg >= 3.3.4
+- pglast >= 8.4
+- urllib3 >= 2.7.0
+- zstandard >= 0.25.0

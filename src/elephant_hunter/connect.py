@@ -4,7 +4,7 @@ from typing import Any, TYPE_CHECKING
 
 from psycopg import Connection, Copy, Cursor
 
-from .clickhouse import send_to_clickhouse_table
+from .clickhouse import get_custom_columns, send_to_clickhouse_table
 from .connector import Connector
 from .column import CustomPGColumn, PGColumn
 from .convertor import ElephantHunter
@@ -96,7 +96,7 @@ class ElephantConnect:
         if not table_name:
             raise ElephantHunterAttributeError("No query or table_name")
 
-        copy_query = self.__generate_query("copy_to", table_name)
+        copy_query = self.__generate_query("copy", table_name)
         return self.cursor.copy(copy_query)
 
     @property
@@ -107,15 +107,11 @@ class ElephantConnect:
     def cursor(self) -> Cursor:
         return self._cursor
 
-    def init_clickhouse(
-        self,
-        connector: Connector,
-        timeout: float = 0.01,
-    ) -> None:
+    def init_clickhouse(self, connector: Connector) -> None:
         """Init Clickhouse connection."""
 
         self._clickhouse = connector
-        self._clickhouse_mode = _mode_selector(self._clickhouse.host, timeout)
+        self._clickhouse_mode = _mode_selector(self._clickhouse.host)
 
     def get_hunter(
         self,
@@ -159,17 +155,27 @@ class ElephantConnect:
         clickhouse_table: str,
         query: str | None = None,
         table_name: str | None = None,
-        custom_columns: dict[int, CustomPGColumn] | None = None,
         rows_per_batch: int = 8192,
         zstd_level: int = 1,
         timeout: int = 1200,
         string_uuid: bool = True,
+        custom_columns_from_ch: bool = False,
     ) -> ElephantHunter:
         """Send arrow stream from postgres to clickhouse.
         Return ElephantHunter object for get Arrow Stream data params."""
 
         if not self._clickhouse and not self._clickhouse_mode:
             raise ElephantHunterClickhouseError("Clickhouse not defined.")
+
+        if custom_columns_from_ch:
+            custom_columns = get_custom_columns(
+                self._clickhouse,
+                self._clickhouse_mode,
+                table_name,
+                timeout,
+            )
+        else:
+            custom_columns = None
 
         hunter = self.get_hunter(
             query,

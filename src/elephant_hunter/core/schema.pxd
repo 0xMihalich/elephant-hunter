@@ -18,8 +18,8 @@ cdef size_t _make_offset(
 )
 cdef tuple get_params(
     int oid,
-    object precision,
-    object scale,
+    int precision,
+    int scale,
     bint string_uuid,
 )
 cdef size_t _build_list(
@@ -34,9 +34,9 @@ cdef size_t _build_list(
 cdef tuple create_type(
     Builder builder,
     int oid,
-    object precision,
-    object scale,
-    object nested,
+    int precision,
+    int scale,
+    int nested,
     bint string_uuid,
 )
 cdef memoryview create_schema(list columns, bint string_uuid)
