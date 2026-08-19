@@ -10,6 +10,7 @@
 * Rename copy_to.sql -> copy.sql
 * Delete copy_from.sql
 * Delete attribute timeout from method ElephantConnect.init_clickhouse()
+* Update README.md
 
 ## 0.2.5
 

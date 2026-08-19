@@ -240,8 +240,8 @@ with ElephantConnect(pg, ch) as econn:
 
 - Python 3.10+
 - Cython
-- pyarrow >= 25.0.1
-- psycopg >= 3.3.4
-- pglast >= 8.4
-- urllib3 >= 2.7.0
-- zstandard >= 0.25.0
+- pyarrow == 25.0.1
+- psycopg == 3.3.4
+- pglast == 8.4
+- urllib3 == 2.7.0
+- zstandard == 0.25.0
