@@ -1,9 +1,9 @@
-from cpython.memoryview cimport PyMemoryView_FromMemory
-from cpython.buffer cimport PyBUF_READ
 from libc.stdint cimport int16_t, int32_t
 from libc.stdlib cimport malloc, free, realloc
 from libc.string cimport memset, memcpy
 from pathlib import Path
+
+from elephant_hunter.errors import ElephantHunterError
 
 from elephant_hunter.core.mapping cimport (
     fixed_size_list,
@@ -12,6 +12,7 @@ from elephant_hunter.core.mapping cimport (
     _init_io_functions,
     convert_by_oid,
 )
+from elephant_hunter.core.mallocbuffer cimport new_malloc_buffer
 from elephant_hunter.core.pgcodecs.io cimport read_int16, read_int32, write_int32
 from elephant_hunter.core.nested cimport NestedLevel, NestedColumn
 from elephant_hunter.core.reader cimport Reader
@@ -19,6 +20,7 @@ from elephant_hunter.core.utils cimport ensure_buffer_capacity, set_validity_bit
 
 
 cdef bytes HEADER = b"PGCOPY\n\xff\r\n\x00"
+cdef size_t MAX_VALUE_LENGTH = 1024 * 1024 * 1024  # 1 GiB per pgcopy value
 
 
 cdef class PGExtractor:
@@ -51,6 +53,8 @@ cdef class PGExtractor:
         self.string_uuid = <bint>string_uuid
         self._reader = Reader(_path)
         self.finished = False
+        self._scratch = NULL
+        self._scratch_cap = 0
         self._reader.read(ptr, 11)
         header = <bytes>header_buf[:11]
 
@@ -107,6 +111,9 @@ cdef class PGExtractor:
     def __dealloc__(self) -> None:
         _cleanup_io_functions()
         self._clear_buffers()
+        if self._scratch != NULL:
+            free(self._scratch)
+            self._scratch = NULL
         if self.oids != NULL:
             free(self.oids)
         if self.nesting != NULL:
@@ -240,9 +247,9 @@ cdef class PGExtractor:
             int row_idx = 0
             int32_t length
             unsigned char* pgcopy_buffer
-            unsigned char* pgcopy_start
             unsigned char* arrow_ptr
             unsigned char* offset_ptr
+            unsigned char* new_scratch
             size_t fixed_size
             size_t start_pos
         self.reset_buffers()
@@ -266,9 +273,24 @@ cdef class PGExtractor:
                         write_int32(&offset_ptr, <int32_t>self.data_sizes[col_idx])
                     continue
 
-                pgcopy_buffer = <unsigned char*>malloc(length)
+                if length < 0 or <size_t>length > MAX_VALUE_LENGTH:
+                    self.close()
+                    raise ElephantHunterError(
+                        f"Invalid value length {length} at row {self.rows}, column {col_idx}."
+                    )
+
+                if <size_t>length > self._scratch_cap:
+                    new_scratch = <unsigned char*>realloc(self._scratch, <size_t>length)
+                    if new_scratch == NULL:
+                        # realloc failed: the old block is still valid and is
+                        # owned by self._scratch, so __dealloc__ will free it.
+                        self.close()
+                        raise MemoryError()
+                    self._scratch = new_scratch
+                    self._scratch_cap = <size_t>length
+
+                pgcopy_buffer = self._scratch
                 self._reader.read(pgcopy_buffer, <size_t>length)
-                pgcopy_start = pgcopy_buffer
 
                 if fixed_size == 0:
                     start_pos = self.data_sizes[col_idx]
@@ -288,7 +310,6 @@ cdef class PGExtractor:
                     self._nested_collector,
                     col_idx,
                 )
-                free(pgcopy_start)
 
                 if fixed_size == 0:
                     self.data_sizes[col_idx] = arrow_ptr - self.data_buffers[col_idx]
@@ -465,4 +486,4 @@ cdef class PGExtractor:
         if body == NULL:
             return memoryview(b"")
 
-        return PyMemoryView_FromMemory(<char*>body, total_size, PyBUF_READ)
+        return memoryview(new_malloc_buffer(body, total_size))

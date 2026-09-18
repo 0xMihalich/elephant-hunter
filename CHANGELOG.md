@@ -1,5 +1,17 @@
 # Version History
 
+## 0.2.7
+
+* Fix memory leak in Arrow IPC message/body buffers (memoryview now owns its allocation)
+* Fix numeric_codec corrupting NUMERIC/DECIMAL values (digit expansion wrote to a single index)
+* Fix numeric_codec advancing pgcopy cursor twice, corrupting NUMERIC elements inside arrays
+* Fix array_codec tracking pgcopy length instead of Arrow data size, corrupting elements after a shorter one (e.g. NaN) in NUMERIC arrays
+* Add bounds guard for ndigits in numeric_codec against stack buffer overflow
+* Validate per-value length in PGExtractor and raise ElephantHunterError on corrupt input
+* Reuse a single scratch buffer per value instead of malloc/free per cell in the hot loop
+* Fix scratch buffer leak on realloc failure in PGExtractor
+* Add core.mallocbuffer module (_MallocBuffer owner class)
+
 ## 0.2.6
 
 * Add function get_custom_columns()

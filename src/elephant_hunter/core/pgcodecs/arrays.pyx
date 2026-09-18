@@ -56,6 +56,7 @@ cdef void array_codec(
         int32_t element_length
         NestedLevel* lvl
         unsigned char* offset_ptr
+        unsigned char* arrow_before
 
     level_count = collector.col_level_count[col_idx]
     num_dim = <int>read_int32(pgcopy_buffer)
@@ -89,8 +90,9 @@ cdef void array_codec(
         element_length = _read_length(collector, col_idx, pgcopy_buffer)
 
         if element_length > 0:
+            arrow_before = arrow_buffer[0]
             convert_by_oid(oid, pgcopy_buffer, arrow_buffer, element_length, collector, col_idx)
-            collector.data_size[col_idx] += element_length
+            collector.data_size[col_idx] += <size_t>(arrow_buffer[0] - arrow_before)
 
         write_int32(&offset_ptr, <int32_t>collector.data_size[col_idx])
         collector.row_idx[col_idx] += 1

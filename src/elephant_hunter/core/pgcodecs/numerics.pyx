@@ -33,16 +33,22 @@ cdef void numeric_codec(
     is_nan = sign == NAN
     is_negative = sign == NEGATIVE
 
-    if is_nan:
+    if is_nan or ndigits < 0 or ndigits * 4 > 128:
         memset(arrow_buffer[0], 0, 16)
+
+        # read_int16 above already advanced the cursor past the 8-byte
+        # header. Skip the digit body (if any) so the cursor lands at the
+        # end of this value, matching the else branch below.
+        if ndigits > 0:
+            pgcopy_buffer[0] += ndigits * 2
 
     else:
         for i in range(ndigits):
             digit = read_int16(pgcopy_buffer)
             digits[num_digits] = digit // 1000
-            digits[num_digits] = (digit // 100) % 10
-            digits[num_digits] = (digit // 10) % 10
-            digits[num_digits] = digit % 10
+            digits[num_digits + 1] = (digit // 100) % 10
+            digits[num_digits + 2] = (digit // 10) % 10
+            digits[num_digits + 3] = digit % 10
             num_digits += 4
 
         start = 0
@@ -79,5 +85,8 @@ cdef void numeric_codec(
 
             memcpy(arrow_buffer[0], decimal, 16)
 
-    pgcopy_buffer[0] += 8 + ndigits * 2
+    # pgcopy_buffer is already positioned at the end of this value: the two
+    # read_int16 calls plus the two manual += 2 above consumed the 8-byte
+    # header, and the digit body was consumed either by the else-branch loop
+    # (read_int16 per digit) or by the explicit skip in the guard branch.
     arrow_buffer[0] += 16

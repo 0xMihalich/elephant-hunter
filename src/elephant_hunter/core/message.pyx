@@ -1,11 +1,12 @@
-from cpython.memoryview cimport PyMemoryView_GET_BUFFER, PyMemoryView_FromMemory
-from cpython.buffer cimport Py_buffer, PyBUF_WRITE
+from cpython.memoryview cimport PyMemoryView_GET_BUFFER
+from cpython.buffer cimport Py_buffer
 from libc.stdint cimport int32_t
-from libc.stdlib cimport malloc
+from libc.stdlib cimport calloc
 from libc.string cimport memcpy
 
 from elephant_hunter.core.arrowlib.builder cimport Builder
 from elephant_hunter.core.arrowlib.codecs cimport write_int32
+from elephant_hunter.core.mallocbuffer cimport new_malloc_buffer
 
 
 cdef memoryview EOF_DATA = memoryview(b"")
@@ -16,9 +17,8 @@ cdef memoryview _send_message(memoryview data):
         Py_buffer* buf
         int32_t data_len = data.nbytes
         size_t total_len = (8 + data_len + 7) & ~7
-        unsigned char* dst = <unsigned char*>malloc(total_len)
+        unsigned char* dst = <unsigned char*>calloc(total_len, 1)
         unsigned char* src
-        memoryview result
 
     if dst == NULL:
         raise MemoryError()
@@ -31,7 +31,7 @@ cdef memoryview _send_message(memoryview data):
         src = <unsigned char*>buf.buf
         memcpy(dst + 8, src, data_len)
 
-    return PyMemoryView_FromMemory(<char*>dst, total_len, PyBUF_WRITE)
+    return memoryview(new_malloc_buffer(dst, total_len))
 
 
 cdef memoryview create_message(
