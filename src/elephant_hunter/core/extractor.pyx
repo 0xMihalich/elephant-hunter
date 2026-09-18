@@ -1,5 +1,3 @@
-from cpython.memoryview cimport PyMemoryView_FromMemory
-from cpython.buffer cimport PyBUF_READ
 from libc.stdint cimport int16_t, int32_t
 from libc.stdlib cimport malloc, free, realloc
 from libc.string cimport memset, memcpy
@@ -12,6 +10,7 @@ from elephant_hunter.core.mapping cimport (
     _init_io_functions,
     convert_by_oid,
 )
+from elephant_hunter.core.mallocbuffer cimport new_malloc_buffer
 from elephant_hunter.core.pgcodecs.io cimport read_int16, read_int32, write_int32
 from elephant_hunter.core.nested cimport NestedLevel, NestedColumn
 from elephant_hunter.core.reader cimport Reader
@@ -465,4 +464,4 @@ cdef class PGExtractor:
         if body == NULL:
             return memoryview(b"")
 
-        return PyMemoryView_FromMemory(<char*>body, total_size, PyBUF_READ)
+        return memoryview(new_malloc_buffer(body, total_size))
