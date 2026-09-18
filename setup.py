@@ -222,7 +222,7 @@ for module in [
 
 setup(
     name="elephant-hunter",
-    version="0.2.6",
+    version="0.2.7",
     package_dir={"": "src"},
     packages=[
         "elephant_hunter",
