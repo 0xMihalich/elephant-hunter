@@ -174,6 +174,7 @@ for module in [
     "arrowlib.table",
     "compress.zstd",
     "extractor",
+    "mallocbuffer",
     "mapping",
     "message",
     "nested",
